@@ -149,6 +149,8 @@ def community(request):
 def street_room(request, street):
     if street not in ('zinasu', 'zicosu'):
         raise Http404()
+    if request.user.is_authenticated:
+        sv.touch_street_presence(request.user, street)
     candidates = sv.street_candidates(street)
     msgs = sv.street_messages(street)
     my_student = _fruit_for(request.user) if request.user.is_authenticated else None
@@ -162,9 +164,27 @@ def street_room(request, street):
         'street_label': street_label,
         'candidates': candidates,
         'messages_json': json.dumps(msg_data),
+        'online_json': json.dumps(sv.street_presence_payload(street)),
         'my_student': my_student,
         'my_candidate': my_candidate,
     })
+
+
+@login_required
+@require_POST
+def street_heartbeat(request, street):
+    if street not in ('zinasu', 'zicosu'):
+        return JsonResponse({'error': 'bad street'}, status=404)
+    sv.touch_street_presence(request.user, street)
+    online = sv.street_presence_payload(street)
+    sv.broadcast(f'street_{street}', {'type': 'street_presence', 'online': online})
+    return JsonResponse({'ok': True, 'online': online})
+
+
+def street_presence_api(request, street):
+    if street not in ('zinasu', 'zicosu'):
+        return JsonResponse({'error': 'bad street'}, status=404)
+    return JsonResponse({'online': sv.street_presence_payload(street)})
 
 
 @login_required

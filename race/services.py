@@ -1023,3 +1023,74 @@ def push_talk_request(street, candidate, requester_label):
         'sticky': True,
     }
     return push_to_all(payload, ttl=3600)
+
+
+# --------------------------- Street online presence ---------------------------
+
+STREET_PRESENCE_TTL = getattr(settings, "STREET_PRESENCE_TTL", 40)
+
+
+def touch_street_presence(user, street):
+    """Mark a signed-in user as online in this street."""
+    from .models import StreetPresence
+    if not getattr(user, "is_authenticated", False):
+        return None
+    obj, _created = StreetPresence.objects.update_or_create(
+        user=user, street=street, defaults={"last_seen": timezone.now()})
+    return obj
+
+
+def _presence_entry(row):
+    user = row.user
+    candidate = getattr(user, "candidate_profile", None)
+    student = getattr(user, "student_profile", None)
+    if candidate and candidate.active:
+        return {
+            "user_id": user.id,
+            "label": f"{candidate.display_name} ({candidate.position})",
+            "name": candidate.display_name,
+            "position": candidate.position,
+            "role": "candidate",
+            "candidate_id": candidate.id,
+            "side": candidate.side,
+        }
+    name = student.fruit_name if student else user.username
+    return {
+        "user_id": user.id,
+        "label": name,
+        "name": name,
+        "position": "",
+        "role": "student",
+        "candidate_id": None,
+        "side": row.street,
+    }
+
+
+def street_presence_payload(street):
+    """Everyone seen in this street within the presence window."""
+    from .models import StreetPresence
+    cutoff = timezone.now() - timedelta(seconds=STREET_PRESENCE_TTL)
+    StreetPresence.objects.filter(street=street, last_seen__lt=cutoff).delete()
+    rows = (StreetPresence.objects
+            .filter(street=street, last_seen__gte=cutoff)
+            .select_related("user", "user__candidate_profile", "user__student_profile")
+            .order_by("user__candidate_profile__display_name",
+                      "user__student_profile__fruit_name", "user__username"))
+    entries = []
+    for row in rows:
+        try:
+            entries.append(_presence_entry(row))
+        except Exception:
+            log.exception("presence entry failed")
+    return entries
+
+
+def street_presence_label(user):
+    """Short label used for typing indicators."""
+    if not getattr(user, "is_authenticated", False):
+        return "Someone"
+    candidate = getattr(user, "candidate_profile", None)
+    if candidate and candidate.active:
+        return f"{candidate.display_name} ({candidate.position})"
+    student = getattr(user, "student_profile", None)
+    return student.fruit_name if student else user.username

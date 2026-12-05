@@ -406,9 +406,41 @@ class StreetConsumer(Base):
         if self.street not in ('zinasu', 'zicosu'):
             await self.close()
             return
+        self.user = self.scope.get('user')
         self.group = f'street_{self.street}'
         await self.channel_layer.group_add(self.group, self.channel_name)
         await self.accept()
+        if getattr(self.user, 'is_authenticated', False):
+            await database_sync_to_async(services.touch_street_presence)(
+                self.user, self.street)
+        await self.broadcast_presence()
+
+    async def broadcast_presence(self):
+        online = await database_sync_to_async(services.street_presence_payload)(
+            self.street)
+        await self.channel_layer.group_send(
+            self.group, {'type': 'relay',
+                         'payload': {'type': 'street_presence', 'online': online}})
+
+    async def receive_json(self, content):
+        kind = content.get('type') or content.get('action')
+        user = self.user
+        if kind == 'heartbeat':
+            if getattr(user, 'is_authenticated', False):
+                await database_sync_to_async(services.touch_street_presence)(
+                    user, self.street)
+                await self.broadcast_presence()
+            return
+        if kind == 'typing':
+            if not getattr(user, 'is_authenticated', False):
+                return
+            label = await database_sync_to_async(services.street_presence_label)(user)
+            await self.channel_layer.group_send(
+                self.group,
+                {'type': 'relay',
+                 'payload': {'type': 'street_typing', 'user_id': user.id,
+                             'label': label,
+                             'typing': bool(content.get('typing'))}})
 
     async def disconnect(self, code):
         if hasattr(self, 'group'):

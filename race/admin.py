@@ -5,7 +5,8 @@ from django.utils.html import format_html
 from .models import (Profile, Race, Participant, Post, Circle, CircleMember,
                      CircleMessage, CircleReaction, ChatRoom, ChatMessage, Review,
                      Report, Comment, PushSubscription, AccountGroup, AccountIdentity,
-                     QualitySession)
+                     QualitySession, CandidateProfile, StudentProfile, StreetMessage,
+                     StreetReaction, StreetPresence, StudentVoice)
 
 
 @admin.register(Profile)
@@ -105,4 +106,51 @@ class QualitySessionAdmin(admin.ModelAdmin):
 
 admin.site.register([Race, Participant, Circle, CircleMessage, ChatRoom, ChatMessage,
                      Comment, PushSubscription])
-admin.site.site_header = "The Rat Race administration"
+
+
+@admin.register(CandidateProfile)
+class CandidateProfileAdmin(admin.ModelAdmin):
+    list_display = ("display_name", "side", "position", "active", "photo_preview", "updated")
+    list_filter = ("side", "active")
+    search_fields = ("display_name", "position", "user__username")
+
+    def photo_preview(self, obj):
+        if obj.photo:
+            return format_html('<img src="{}" style="height:38px;border-radius:8px">', obj.photo.url)
+        return "—"
+    photo_preview.short_description = "Picture"
+
+
+@admin.register(StudentProfile)
+class StudentProfileAdmin(admin.ModelAdmin):
+    list_display = ("fruit_name", "user", "created")
+    search_fields = ("fruit_name", "user__username")
+
+
+@admin.register(StreetMessage)
+class StreetMessageAdmin(admin.ModelAdmin):
+    list_display = ("street", "sender_label", "text", "is_system", "talk_to_candidate", "created")
+    list_filter = ("street", "is_system")
+    search_fields = ("sender_label", "text")
+
+
+@admin.register(StreetReaction)
+class StreetReactionAdmin(admin.ModelAdmin):
+    list_display = ("message", "user", "emoji", "created")
+    list_filter = ("emoji",)
+
+
+@admin.register(StreetPresence)
+class StreetPresenceAdmin(admin.ModelAdmin):
+    list_display = ("user", "street", "last_seen")
+    list_filter = ("street",)
+
+
+@admin.register(StudentVoice)
+class StudentVoiceAdmin(admin.ModelAdmin):
+    list_display = ("student_name", "candidate_name", "side", "created")
+    list_filter = ("side",)
+    search_fields = ("student_name", "candidate_name", "like_about", "improve")
+
+
+admin.site.site_header = "SRC Election Street administration"

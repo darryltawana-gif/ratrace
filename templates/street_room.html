@@ -7,7 +7,7 @@
  .cand-row{border:1px solid var(--border);border-radius:16px;padding:12px;background:#fbfcff}
  .cand-row .top{display:flex;gap:10px;align-items:center}
  .cand-row img,.cand-row .ph{width:48px;height:48px;border-radius:14px;object-fit:cover;background:#eef3ff;display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--navy);flex:none}
- .cand-row .name{font-weight:900}
+ .cand-row .name{font-weight:900;display:flex;align-items:center;gap:6px}
  .cand-row .pos{font-size:.82rem;color:var(--muted)}
  .talk-btn{margin-top:10px;width:100%;padding:10px 12px;border-radius:12px;border:1px solid #cfe0ff;background:#eef5ff;color:#18407a;font-weight:800;cursor:pointer}
  .talk-btn:hover{background:#e3efff}
@@ -25,9 +25,32 @@
  .react-btn.mine{background:#eef5ff;border-color:#bfd3ff}
  .composer{display:flex;gap:10px;margin-top:12px}
  .composer input{flex:1}
+ .composer .btn[disabled]{opacity:.55;cursor:not-allowed}
  .emoji-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
  .emoji-bar button{border:1px solid #dbe5f5;background:#fff;border-radius:10px;padding:6px 10px;cursor:pointer;font-size:1rem}
+ .emoji-bar button.selected{outline:2px solid #2563eb;background:#eef5ff}
  .street-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+ .presence-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#c7d2e2;flex:none}
+ .presence-dot.on{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.2)}
+ .online-panel{margin-top:18px;border-top:1px solid #e4ebf6;padding-top:14px}
+ .online-head{display:flex;align-items:center;gap:8px;font-weight:900;color:#16336f;font-size:.9rem;margin-bottom:8px}
+ .online-count{background:#eaf7ee;color:#14803c;border:1px solid #bde5c8;border-radius:999px;padding:1px 8px;font-size:.75rem}
+ .online-list{display:flex;flex-direction:column;gap:7px;max-height:230px;overflow:auto}
+ .online-person{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid #e1e9f6;border-radius:12px;background:#fff;font-size:.85rem}
+ .online-person .who{font-weight:800;color:#12203a;line-height:1.15}
+ .online-person .sub{display:block;color:var(--muted);font-size:.74rem;font-weight:600}
+ .role-badge{font-size:.66rem;font-weight:900;letter-spacing:.04em;padding:2px 7px;border-radius:999px;margin-left:auto;text-transform:uppercase}
+ .role-badge.candidate{background:#eaf1ff;color:#1d4ed8}
+ .role-badge.student{background:#eaf7ee;color:#14803c}
+ .chat-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+ .live-state{font-size:.78rem;font-weight:800;padding:5px 10px;border-radius:999px;background:#fff2f3;color:#b00320;border:1px solid #f3c7cf}
+ .live-state.on{background:#eaf7ee;color:#14803c;border-color:#bde5c8}
+ .typing-line{height:20px;color:var(--muted);font-size:.8rem;font-weight:700;margin-top:8px}
+ .typing-line .dots{display:inline-block;overflow:hidden;vertical-align:bottom;animation:blink 1.2s infinite}
+ @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+ .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#0b1f4b;color:#fff;padding:14px 18px;border-radius:16px;box-shadow:0 18px 40px rgba(0,0,0,.28);font-weight:800;max-width:90vw;z-index:80;opacity:0;pointer-events:none;transition:all .25s}
+ .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+ .toast small{display:block;font-weight:600;opacity:.85;margin-top:4px}
 </style>
 
 <div class="street-title" style="margin-bottom:16px">
@@ -50,7 +73,7 @@
         <div class="top">
           {% if c.photo %}<img src="{{ c.photo.url }}" alt="{{ c.display_name }}">{% else %}<div class="ph">{{ c.display_name|slice:":1"|upper }}</div>{% endif %}
           <div>
-            <div class="name">{{ c.display_name }}</div>
+            <div class="name"><span class="presence-dot" data-user-id="{{ c.user_id }}"></span>{{ c.display_name }}</div>
             <div class="pos">{{ c.position }}</div>
           </div>
         </div>
@@ -60,11 +83,24 @@
         <div class="empty">No candidates in this street yet.</div>
       {% endfor %}
     </div>
+
+    <div class="online-panel">
+      <div class="online-head">
+        <span class="presence-dot on"></span>
+        Online now
+        <span class="online-count" id="onlineCount">0</span>
+      </div>
+      <div class="online-list" id="onlineList"></div>
+    </div>
   </div>
 
   <div class="card chat-box">
-    <h2 style="margin-top:0">Street Group Chat</h2>
+    <div class="chat-head">
+      <h2 style="margin:0">Street Group Chat</h2>
+      <span class="live-state" id="liveState">Connecting…</span>
+    </div>
     <div id="chatLog" class="chat-log" aria-live="polite"></div>
+    <div class="typing-line" id="typingLine"></div>
     <div class="emoji-bar" id="emojiBar" aria-label="Quick emoji">
       <button type="button" data-emoji="👍">👍</button>
       <button type="button" data-emoji="❤️">❤️</button>
@@ -84,20 +120,33 @@
   </div>
 </div>
 
+<div class="toast" id="toast"></div>
+
 <script>
 (function(){
   const street = "{{ street }}";
   const initial = {{ messages_json|safe }};
+  const initialOnline = {{ online_json|safe }};
+  const myId = {{ user.id|default:0 }};
   const log = document.getElementById('chatLog');
   const input = document.getElementById('chatInput');
   const sendBtn = document.getElementById('sendBtn');
   const csrf = window.elsGetCookie ? window.elsGetCookie('csrftoken') : '';
   let messages = initial.slice();
-  let lastId = messages.length ? messages[messages.length-1].id : 0;
+  let lastId = messages.length ? messages[Math.max(0, messages.length-1)].id : 0;
   let selectedEmoji = null;
+  let sending = false;
+  let onlineUsers = Array.isArray(initialOnline) ? initialOnline : [];
+  let ws = null;
+  let wsRetry = 0;
+  let reconnectTimer = null;
+  const typers = new Map();
 
   function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+  function nearBottom(){ return log.scrollHeight - log.scrollTop - log.clientHeight < 120; }
+
   function render(){
+    const stick = nearBottom();
     log.innerHTML = messages.map(m => {
       const cls = 'msg-row' + (m.mine ? ' mine' : '') + (m.is_system ? ' system' : '');
       const reacts = (m.reactions||[]).map(r => `<button class="react-btn ${r.mine?'mine':''}" data-react-id="${m.id}" data-emoji="${escapeHtml(r.emoji)}">${escapeHtml(r.emoji)} ${r.count}</button>`).join('');
@@ -109,44 +158,208 @@
         </div>
       </div>`;
     }).join('');
-    log.scrollTop = log.scrollHeight;
+    if (stick) log.scrollTop = log.scrollHeight;
   }
-  function upsert(msg){
+
+  function upsert(msg, mayNotify){
     const i = messages.findIndex(x=>x.id===msg.id);
+    const isNew = i < 0;
     if (i>=0) messages[i]=msg; else messages.push(msg);
     if (msg.id > lastId) lastId = msg.id;
     render();
+    if (mayNotify && isNew && msg.id > 0 && !msg.mine && msg.is_system && msg.talk_to) {
+      showToast(`📣 ${msg.sender_label} wants to talk to ${msg.talk_to.name}`, msg.talk_to.position || '');
+    }
   }
+
   function mergeReaction(messageId, summary){
     const m = messages.find(x=>x.id===messageId);
     if (!m) return;
-    const myId = {{ user.id|default:0 }};
     m.reactions = (summary||[]).map(r => ({emoji:r.emoji, count:r.count, mine: (r.user_ids||[]).indexOf(myId) !== -1}));
     render();
   }
 
+  function renderPresence(list){
+    onlineUsers = Array.isArray(list) ? list : [];
+    const onlineIds = new Set(onlineUsers.map(p => String(p.user_id)));
+    document.getElementById('onlineCount').textContent = onlineUsers.length;
+    const box = document.getElementById('onlineList');
+    if (!onlineUsers.length) {
+      box.innerHTML = '<div class="muted" style="font-size:.82rem">No one else is online in this street right now.</div>';
+    } else {
+      box.innerHTML = onlineUsers.map(p => `
+        <div class="online-person">
+          <span class="presence-dot on"></span>
+          <span class="who">${escapeHtml(p.name || p.label)}<span class="sub">${escapeHtml(p.position || (p.role === 'candidate' ? 'Candidate' : 'Student'))}</span></span>
+          <span class="role-badge ${p.role === 'candidate' ? 'candidate' : 'student'}">${p.role === 'candidate' ? 'Candidate' : 'Student'}</span>
+        </div>`).join('');
+    }
+    document.querySelectorAll('.cand-row .presence-dot[data-user-id]').forEach(dot => {
+      dot.classList.toggle('on', onlineIds.has(String(dot.dataset.userId)));
+      dot.title = onlineIds.has(String(dot.dataset.userId)) ? 'Online now' : 'Offline';
+    });
+  }
+
+  function setLive(on){
+    const el = document.getElementById('liveState');
+    if (!el) return;
+    el.textContent = on ? '● Live' : 'Polling updates';
+    el.classList.toggle('on', !!on);
+    if (on) wsRetry = 0;
+  }
+
+  function renderTyping(){
+    const line = document.getElementById('typingLine');
+    const names = Array.from(typers.values()).map(t => t.label);
+    if (!names.length) { line.textContent = ''; return; }
+    if (names.length === 1) line.innerHTML = `${escapeHtml(names[0])} is typing<span class="dots">…</span>`;
+    else if (names.length === 2) line.innerHTML = `${escapeHtml(names[0])} and ${escapeHtml(names[1])} are typing<span class="dots">…</span>`;
+    else line.innerHTML = `Several people are typing<span class="dots">…</span>`;
+  }
+
+  function markTyping(userId, label, typing){
+    if (!userId || userId === myId) return;
+    if (typing) {
+      const old = typers.get(userId);
+      if (old && old.timer) clearTimeout(old.timer);
+      const timer = setTimeout(() => { typers.delete(userId); renderTyping(); }, 3500);
+      typers.set(userId, {label: label || 'Someone', timer});
+    } else {
+      const old = typers.get(userId);
+      if (old && old.timer) clearTimeout(old.timer);
+      typers.delete(userId);
+    }
+    renderTyping();
+  }
+
+  let toastTimer = null;
+  function showToast(text, sub){
+    const el = document.getElementById('toast');
+    el.innerHTML = `${escapeHtml(text)}${sub ? `<small>${escapeHtml(sub)}</small>` : ''}`;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 6000);
+  }
+
+  function wsSend(payload){
+    if (ws && ws.readyState === 1) { ws.send(JSON.stringify(payload)); return true; }
+    return false;
+  }
+
+  async function presenceTick(){
+    if (!myId) return;
+    if (wsSend({type:'heartbeat'})) return;
+    try {
+      const resp = await fetch(`/community/${street}/heartbeat/`, {method:'POST', headers:{'X-CSRFToken':csrf}});
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.online) renderPresence(data.online);
+      }
+    } catch(e) {}
+  }
+
+  async function fetchPresence(){
+    try {
+      const resp = await fetch(`/community/${street}/presence/`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.online) renderPresence(data.online);
+      }
+    } catch(e) {}
+  }
+
+  function connectWS(){
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    try {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(proto + '://' + location.host + '/ws/street/' + street + '/');
+    } catch(e) {
+      setLive(false);
+      return;
+    }
+    ws.onopen = function(){
+      setLive(true);
+      if (myId) wsSend({type:'heartbeat'});
+    };
+    ws.onmessage = function(ev){
+      try {
+        const data = JSON.parse(ev.data);
+        if (data.type === 'street_message' && data.message) upsert(data.message, true);
+        else if (data.type === 'street_reaction') mergeReaction(data.message_id, data.reactions);
+        else if (data.type === 'street_presence') renderPresence(data.online);
+        else if (data.type === 'street_typing') markTyping(data.user_id, data.label, data.typing);
+      } catch(e) {}
+    };
+    ws.onclose = function(){
+      setLive(false);
+      const wait = Math.min(20000, 1000 * Math.pow(2, wsRetry++));
+      reconnectTimer = setTimeout(connectWS, wait);
+    };
+    ws.onerror = function(){ try { ws.close(); } catch(e) {} };
+  }
+
   render();
+  renderPresence(onlineUsers);
+  connectWS();
+
+  // Heartbeat keeps the green dot alive for this user.
+  if (myId) setInterval(presenceTick, 12000);
+  // Presence fallback refresh, and message poll as a safety net if websockets drop.
+  setInterval(fetchPresence, 15000);
+  setInterval(async function(){
+    try {
+      const resp = await fetch(`/community/${street}/messages/?after=${lastId}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        (data.messages||[]).forEach(m => upsert(m, true));
+      }
+    } catch(e) {}
+  }, 3000);
 
   async function send(){
+    if (sending) return;
     const text = input.value.trim();
     if (!text) return;
-    input.value = '';
+    sending = true;
+    if (sendBtn) sendBtn.disabled = true;
+    if (myId) wsSend({type:'typing', typing:false});
     const body = new URLSearchParams({text});
-    const resp = await fetch(`/community/${street}/send/`, {method:'POST', headers:{'X-CSRFToken':csrf,'Content-Type':'application/x-www-form-urlencoded'}, body});
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data.message) upsert(data.message);
+    try {
+      const resp = await fetch(`/community/${street}/send/`, {method:'POST', headers:{'X-CSRFToken':csrf,'Content-Type':'application/x-www-form-urlencoded'}, body});
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.message) upsert(data.message, false);
+        input.value = '';
+      } else {
+        showToast('Message was not sent. Please try again.');
+      }
+    } catch(e) {
+      showToast('You appear to be offline. Check your connection and try again.');
+    } finally {
+      sending = false;
+      if (sendBtn) sendBtn.disabled = false;
+      input.focus();
     }
   }
   if (sendBtn) sendBtn.addEventListener('click', send);
-  if (input) input.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); send(); } });
+  if (input) {
+    input.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); send(); } });
+    let typingSent = 0;
+    input.addEventListener('input', function(){
+      const now = Date.now();
+      if (myId && now - typingSent > 1500) {
+        typingSent = now;
+        wsSend({type:'typing', typing:true});
+      }
+    });
+  }
 
   document.getElementById('emojiBar').addEventListener('click', function(e){
     const btn = e.target.closest('button[data-emoji]');
     if (!btn) return;
     selectedEmoji = btn.dataset.emoji;
-    document.querySelectorAll('#emojiBar button[data-emoji]').forEach(b=>b.style.outline='none');
-    btn.style.outline = '2px solid #2563eb';
+    document.querySelectorAll('#emojiBar button[data-emoji]').forEach(b=>b.classList.remove('selected'));
+    btn.classList.add('selected');
   });
 
   log.addEventListener('click', async function(e){
@@ -154,51 +367,45 @@
     const row = e.target.closest('[data-msg-id]');
     const msgId = reactBtn ? reactBtn.dataset.reactId : (row ? row.dataset.msgId : null);
     const emoji = reactBtn ? reactBtn.dataset.emoji : selectedEmoji;
-    if (!msgId || !emoji) return;
+    if (!msgId || !emoji || !myId) return;
     const body = new URLSearchParams({message_id: msgId, emoji});
-    const resp = await fetch(`/community/${street}/react/`, {method:'POST', headers:{'X-CSRFToken':csrf,'Content-Type':'application/x-www-form-urlencoded'}, body});
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data.reactions) mergeReaction(parseInt(msgId,10), data.reactions);
-    }
+    try {
+      const resp = await fetch(`/community/${street}/react/`, {method:'POST', headers:{'X-CSRFToken':csrf,'Content-Type':'application/x-www-form-urlencoded'}, body});
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.reactions) mergeReaction(parseInt(msgId,10), data.reactions);
+      }
+    } catch(e) {}
   });
 
   document.querySelectorAll('.talk-btn').forEach(btn => {
     btn.addEventListener('click', async function(){
+      if (!myId) { window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname); return; }
       if (!confirm('Notify everyone that you want to talk to ' + btn.dataset.candidateName + '?')) return;
-      const resp = await fetch(`/community/${street}/talk/${btn.dataset.candidateId}/`, {method:'POST', headers:{'X-CSRFToken':csrf}});
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data.message) upsert(data.message);
-      } else if (resp.status === 403 || resp.redirected) {
-        window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname);
-      }
+      try {
+        const resp = await fetch(`/community/${street}/talk/${btn.dataset.candidateId}/`, {method:'POST', headers:{'X-CSRFToken':csrf}});
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.message) upsert(data.message, false);
+        } else if (resp.status === 403) {
+          window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname);
+        }
+      } catch(e) { showToast('Could not send your request. Please try again.'); }
     });
   });
 
-  async function poll(){
-    try {
-      const resp = await fetch(`/community/${street}/messages/?after=${lastId}`);
-      if (resp.ok) {
-        const data = await resp.json();
-        (data.messages||[]).forEach(upsert);
-      }
-    } catch(e) {}
-  }
-  setInterval(poll, 4000);
-
-  // websocket for instant updates
-  try {
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(proto + '://' + location.host + '/ws/street/' + street + '/');
-    ws.onmessage = function(ev){
-      try {
-        const data = JSON.parse(ev.data);
-        if (data.type === 'street_message' && data.message) upsert(data.message);
-        if (data.type === 'street_reaction') mergeReaction(data.message_id, data.reactions);
-      } catch(e) {}
-    };
-  } catch(e) {}
+  // Keep the tab title informative when new messages arrive while away.
+  const originalTitle = document.title;
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden) document.title = originalTitle;
+  });
+  const _upsert = upsert;
+  upsert = function(msg, mayNotify){
+    _upsert(msg, mayNotify);
+    if (mayNotify && document.hidden && !msg.mine) {
+      document.title = '● New message · ' + originalTitle;
+    }
+  };
 })();
 </script>
 {% endblock %}

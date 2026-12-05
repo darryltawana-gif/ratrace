@@ -614,6 +614,21 @@ class StreetReaction(models.Model):
         return f"{self.user_id} {self.emoji}"
 
 
+class StreetPresence(models.Model):
+    """Who is currently online inside a street (students and candidates)."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="street_presence")
+    street = models.CharField(max_length=10, choices=STREET_CHOICES, db_index=True)
+    last_seen = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        unique_together = [("user", "street")]
+        ordering = ["-last_seen"]
+
+    def __str__(self):
+        return f"{self.user_id} in {self.street}"
+
+
 class StudentVoice(models.Model):
     """A student's live comment/voice about candidates."""
     student_name = models.CharField(max_length=80, blank=True, default="")
