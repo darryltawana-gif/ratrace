@@ -8,6 +8,24 @@
   <form method="post" enctype="multipart/form-data" style="margin-top:18px">
     {% csrf_token %}
     {{ form.non_field_errors }}
+    {% if account_form %}{{ account_form.non_field_errors }}{% endif %}
+
+    {% if account_form %}
+    <div style="background:#f7faff;border:1px solid #dbe7fb;border-radius:16px;padding:16px;margin-bottom:18px">
+      <div style="font-weight:900;color:var(--navy);margin-bottom:4px">Create your candidate account</div>
+      <p class="muted" style="margin:0 0 12px;font-size:.88rem">Create a username and password so you can come back and edit your profile. Already have an account? <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Login</a>.</p>
+      <div class="field">
+        <label for="id_username">Username (for your account)</label>
+        {{ account_form.username }}
+        {% for e in account_form.username.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label for="id_password">Password</label>
+        {{ account_form.password }}
+        {% for e in account_form.password.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
 
     <div class="field">
       <label for="id_side">Your side</label>

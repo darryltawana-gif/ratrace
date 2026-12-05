@@ -440,3 +440,27 @@ class StudentVoiceForm(forms.ModelForm):
         if not (cd.get('like_about') or '').strip() and not (cd.get('improve') or '').strip():
             raise forms.ValidationError('Please write what you like or what you want improved.')
         return cd
+
+class CandidateAccountForm(forms.Form):
+    """Simple account fields for a candidate who is not logged in yet."""
+    username = forms.CharField(
+        max_length=150, label="Username (for your account)",
+        widget=forms.TextInput(attrs={"placeholder": "Choose a username", "autocomplete": "username", "autocapitalize": "none"}))
+    password = forms.CharField(
+        min_length=8, label="Password",
+        widget=forms.PasswordInput(attrs={"placeholder": "At least 8 characters", "autocomplete": "new-password"}))
+
+    def clean_username(self):
+        name = normalize_username(self.cleaned_data["username"])
+        if User.objects.filter(username__iexact=name).exists():
+            raise forms.ValidationError("That username is already taken. Please try another one.")
+        return name
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        candidate = User(username=self.cleaned_data.get("username", ""))
+        try:
+            validate_password(password, candidate)
+        except ValidationError as exc:
+            raise forms.ValidationError(exc.messages)
+        return password

@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_POST
 
-from .forms import (SignupForm, CandidateProfileForm, StudentVoiceForm, LoginForm)
+from .forms import (SignupForm, CandidateProfileForm, StudentVoiceForm, LoginForm, CandidateAccountForm)
 from .models import (CandidateProfile, StudentProfile, StreetMessage, StreetReaction,
                      StudentVoice, PushSubscription, STREET_CHOICES)
 from . import services as sv
@@ -68,24 +68,42 @@ def signup(request):
     return render(request, 'registration/signup.html', {'form': form})
 
 
-@login_required
 def candidate_setup(request):
     side = request.GET.get('side') or request.POST.get('side') or ''
-    existing = sv.candidate_for(request.user)
+    existing = sv.candidate_for(request.user) if request.user.is_authenticated else None
     instance = existing
     initial = {}
     if not instance and side in ('zinasu', 'zicosu'):
         initial['side'] = side
     form = CandidateProfileForm(request.POST or None, request.FILES or None, instance=instance, initial=initial)
-    if request.method == 'POST' and form.is_valid():
+    account_form = CandidateAccountForm(request.POST or None) if not request.user.is_authenticated else None
+
+    if request.method == 'POST' and form.is_valid() and (account_form is None or account_form.is_valid()):
+        device = request.COOKIES.get('rr_device') or uuid.uuid4().hex
+        if request.user.is_authenticated:
+            user = request.user
+        else:
+            cd = account_form.cleaned_data
+            user = User.objects.create_user(username=cd['username'], password=cd['password'])
+            profile = sv.get_profile(user)
+            sv.link_account(profile, device=device)
+            login(request, user)
+        sv.ensure_student_profile(user)
         cand = form.save(commit=False)
-        cand.user = request.user
+        cand.user = user
         cand.active = True
         cand.save()
-        sv.ensure_student_profile(request.user)
         messages.success(request, 'Your candidate profile has been saved.')
-        return redirect('candidate_public', cand.id)
-    return render(request, 'candidate_setup.html', {'form': form, 'candidate': existing})
+        response = redirect('candidate_public', cand.id)
+        if account_form is not None:
+            response.set_cookie('rr_device', device, max_age=2 * 365 * 24 * 60 * 60,
+                                httponly=True, samesite='Lax', secure=not settings.DEBUG)
+        return response
+    return render(request, 'candidate_setup.html', {
+        'form': form,
+        'candidate': existing,
+        'account_form': account_form,
+    })
 
 
 def candidate_public(request, candidate_id):
