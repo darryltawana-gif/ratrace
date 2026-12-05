@@ -131,7 +131,10 @@
   const log = document.getElementById('chatLog');
   const input = document.getElementById('chatInput');
   const sendBtn = document.getElementById('sendBtn');
-  const csrf = window.elsGetCookie ? window.elsGetCookie('csrftoken') : '';
+  // Use the token Django renders into the page. base.html defines
+  // window.elsGetCookie at the very bottom, after this content block, so it is
+  // not available yet when this script runs.
+  const csrf = "{{ csrf_token }}";
   let messages = initial.slice();
   let lastId = messages.length ? messages[Math.max(0, messages.length-1)].id : 0;
   let selectedEmoji = null;
