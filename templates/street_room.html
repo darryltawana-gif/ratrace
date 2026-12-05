@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+ .street-layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;align-items:start}
+ @media (max-width:900px){.street-layout{grid-template-columns:1fr}}
+ .candidate-list{display:flex;flex-direction:column;gap:10px}
+ .cand-row{border:1px solid var(--border);border-radius:16px;padding:12px;background:#fbfcff}
+ .cand-row .top{display:flex;gap:10px;align-items:center}
+ .cand-row img,.cand-row .ph{width:48px;height:48px;border-radius:14px;object-fit:cover;background:#eef3ff;display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--navy);flex:none}
+ .cand-row .name{font-weight:900}
+ .cand-row .pos{font-size:.82rem;color:var(--muted)}
+ .talk-btn{margin-top:10px;width:100%;padding:10px 12px;border-radius:12px;border:1px solid #cfe0ff;background:#eef5ff;color:#18407a;font-weight:800;cursor:pointer}
+ .talk-btn:hover{background:#e3efff}
+ .chat-box{display:flex;flex-direction:column;min-height:70vh}
+ .chat-log{flex:1;min-height:380px;max-height:62vh;overflow:auto;padding:14px;background:#f7f9fd;border:1px solid var(--border);border-radius:18px}
+ .msg-row{margin-bottom:12px;max-width:85%}
+ .msg-row.mine{margin-left:auto}
+ .bubble{background:#fff;border:1px solid #dfe7f5;border-radius:16px;padding:10px 12px;box-shadow:0 2px 8px rgba(11,31,75,.04)}
+ .msg-row.mine .bubble{background:#eaf2ff;border-color:#cfe0ff}
+ .msg-row.system .bubble{background:#fff9e8;border-color:#f0dea6}
+ .meta{font-size:.74rem;color:var(--muted);margin-bottom:4px;font-weight:700}
+ .text{white-space:pre-wrap;word-wrap:break-word}
+ .reactions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+ .react-btn{border:1px solid #dbe5f5;background:#fff;border-radius:999px;padding:3px 8px;font-size:.82rem;cursor:pointer}
+ .react-btn.mine{background:#eef5ff;border-color:#bfd3ff}
+ .composer{display:flex;gap:10px;margin-top:12px}
+ .composer input{flex:1}
+ .emoji-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+ .emoji-bar button{border:1px solid #dbe5f5;background:#fff;border-radius:10px;padding:6px 10px;cursor:pointer;font-size:1rem}
+ .street-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+
+<div class="street-title" style="margin-bottom:16px">
+  <div>
+    <a class="btn small light" href="{% url 'community' %}">← Back to streets</a>
+    <p class="eyebrow" style="color:var(--blue);margin-top:12px">Students and Candidates Community</p>
+    <h1 style="margin:4px 0 6px">{{ street_label }} Street</h1>
+    <p class="muted" style="margin:0">Group chat is always available. Be respectful, listen, and share your views.</p>
+  </div>
+  <span class="chip">You are: {{ my_student.fruit_name|default:"Guest" }}</span>
+</div>
+
+<div class="street-layout">
+  <div class="card">
+    <h2 style="margin-top:0">Candidates in this street</h2>
+    <p class="muted" style="margin-top:-4px">Click a candidate bar when you want to talk to them. Everyone will be notified.</p>
+    <div class="candidate-list">
+      {% for c in candidates %}
+      <div class="cand-row">
+        <div class="top">
+          {% if c.photo %}<img src="{{ c.photo.url }}" alt="{{ c.display_name }}">{% else %}<div class="ph">{{ c.display_name|slice:":1"|upper }}</div>{% endif %}
+          <div>
+            <div class="name">{{ c.display_name }}</div>
+            <div class="pos">{{ c.position }}</div>
+          </div>
+        </div>
+        <button class="talk-btn" data-candidate-id="{{ c.id }}" data-candidate-name="{{ c.display_name|escape }}">I want to talk to {{ c.display_name }}</button>
+      </div>
+      {% empty %}
+        <div class="empty">No candidates in this street yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card chat-box">
+    <h2 style="margin-top:0">Street Group Chat</h2>
+    <div id="chatLog" class="chat-log" aria-live="polite"></div>
+    <div class="emoji-bar" id="emojiBar" aria-label="Quick emoji">
+      <button type="button" data-emoji="👍">👍</button>
+      <button type="button" data-emoji="❤️">❤️</button>
+      <button type="button" data-emoji="😂">😂</button>
+      <button type="button" data-emoji="🔥">🔥</button>
+      <button type="button" data-emoji="👏">👏</button>
+      <button type="button" data-emoji="😮">😮</button>
+      <span class="muted" style="font-size:.8rem;align-self:center">Tap an emoji, then tap a message to react.</span>
+    </div>
+    <div class="composer">
+      <input id="chatInput" type="text" maxlength="1000" placeholder="Write a message to {{ street_label }} Street..." {% if not user.is_authenticated %}disabled{% endif %}>
+      <button id="sendBtn" class="btn navy" type="button" {% if not user.is_authenticated %}disabled{% endif %}>Send</button>
+    </div>
+    {% if not user.is_authenticated %}
+      <p class="muted" style="margin:10px 0 0"><a href="{% url 'login' %}">Login</a> or <a href="{% url 'signup' %}">sign up</a> to chat.</p>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+(function(){
+  const street = "{{ street }}";
+  const initial = {{ messages_json|safe }};
+  const log = document.getElementById('chatLog');
+  const input = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const csrf = window.elsGetCookie ? window.elsGetCookie('csrftoken') : '';
+  let messages = initial.slice();
+  let lastId = messages.length ? messages[messages.length-1].id : 0;
+  let selectedEmoji = null;
+
+  function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+  function render(){
+    log.innerHTML = messages.map(m => {
+      const cls = 'msg-row' + (m.mine ? ' mine' : '') + (m.is_system ? ' system' : '');
+      const reacts = (m.reactions||[]).map(r => `<button class="react-btn ${r.mine?'mine':''}" data-react-id="${m.id}" data-emoji="${escapeHtml(r.emoji)}">${escapeHtml(r.emoji)} ${r.count}</button>`).join('');
+      return `<div class="${cls}" data-msg-id="${m.id}">
+        <div class="meta">${escapeHtml(m.sender_label || 'Student')}</div>
+        <div class="bubble">
+          <div class="text">${escapeHtml(m.text)}</div>
+          <div class="reactions">${reacts}</div>
+        </div>
+      </div>`;
+    }).join('');
+    log.scrollTop = log.scrollHeight;
+  }
+  function upsert(msg){
+    const i = messages.findIndex(x=>x.id===msg.id);
+    if (i>=0) messages[i]=msg; else messages.push(msg);
+    if (msg.id > lastId) lastId = msg.id;
+    render();
+  }
+  function mergeReaction(messageId, summary){
+    const m = messages.find(x=>x.id===messageId);
+    if (!m) return;
+    const myId = {{ user.id|default:0 }};
+    m.reactions = (summary||[]).map(r => ({emoji:r.emoji, count:r.count, mine: (r.user_ids||[]).indexOf(myId) !== -1}));
+    render();
+  }
+
+  render();
+
+  async function send(){
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    const body = new URLSearchParams({text});
+    const resp = await fetch(`/community/${street}/send/`, {method:'POST', headers:{'X-CSRFToken':csrf,'Content-Type':'application/x-www-form-urlencoded'}, body});
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data.message) upsert(data.message);
+    }
+  }
+  if (sendBtn) sendBtn.addEventListener('click', send);
+  if (input) input.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); send(); } });
+
+  document.getElementById('emojiBar').addEventListener('click', function(e){
+    const btn = e.target.closest('button[data-emoji]');
+    if (!btn) return;
+    selectedEmoji = btn.dataset.emoji;
+    document.querySelectorAll('#emojiBar button[data-emoji]').forEach(b=>b.style.outline='none');
+    btn.style.outline = '2px solid #2563eb';
+  });
+
+  log.addEventListener('click', async function(e){
+    const reactBtn = e.target.closest('[data-react-id]');
+    const row = e.target.closest('[data-msg-id]');
+    const msgId = reactBtn ? reactBtn.dataset.reactId : (row ? row.dataset.msgId : null);
+    const emoji = reactBtn ? reactBtn.dataset.emoji : selectedEmoji;
+    if (!msgId || !emoji) return;
+    const body = new URLSearchParams({message_id: msgId, emoji});
+    const resp = await fetch(`/community/${street}/react/`, {method:'POST', headers:{'X-CSRFToken':csrf,'Content-Type':'application/x-www-form-urlencoded'}, body});
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data.reactions) mergeReaction(parseInt(msgId,10), data.reactions);
+    }
+  });
+
+  document.querySelectorAll('.talk-btn').forEach(btn => {
+    btn.addEventListener('click', async function(){
+      if (!confirm('Notify everyone that you want to talk to ' + btn.dataset.candidateName + '?')) return;
+      const resp = await fetch(`/community/${street}/talk/${btn.dataset.candidateId}/`, {method:'POST', headers:{'X-CSRFToken':csrf}});
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.message) upsert(data.message);
+      } else if (resp.status === 403 || resp.redirected) {
+        window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname);
+      }
+    });
+  });
+
+  async function poll(){
+    try {
+      const resp = await fetch(`/community/${street}/messages/?after=${lastId}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        (data.messages||[]).forEach(upsert);
+      }
+    } catch(e) {}
+  }
+  setInterval(poll, 4000);
+
+  // websocket for instant updates
+  try {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const ws = new WebSocket(proto + '://' + location.host + '/ws/street/' + street + '/');
+    ws.onmessage = function(ev){
+      try {
+        const data = JSON.parse(ev.data);
+        if (data.type === 'street_message' && data.message) upsert(data.message);
+        if (data.type === 'street_reaction') mergeReaction(data.message_id, data.reactions);
+      } catch(e) {}
+    };
+  } catch(e) {}
+})();
+</script>
+{% endblock %}

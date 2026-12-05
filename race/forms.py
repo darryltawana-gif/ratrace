@@ -381,3 +381,62 @@ class CommentForm(forms.ModelForm):
     class Meta:
         model = Comment
         fields = ["name", "message"]
+
+from .models import CandidateProfile, StudentVoice, STREET_CHOICES
+
+
+class StudentSignupForm(SignupForm):
+    """Students sign up and get an anonymous fruit name automatically."""
+    pass
+
+
+class CandidateProfileForm(forms.ModelForm):
+    class Meta:
+        model = CandidateProfile
+        fields = ['side', 'display_name', 'position', 'pledge', 'photo']
+        labels = {
+            'side': 'Your side',
+            'display_name': 'Your name',
+            'position': 'Your campaign position',
+            'pledge': 'What you want to give to the students',
+            'photo': 'Your picture',
+        }
+        widgets = {
+            'side': forms.Select(choices=STREET_CHOICES),
+            'display_name': forms.TextInput(attrs={'placeholder': 'Your full name'}),
+            'position': forms.TextInput(attrs={'placeholder': 'e.g. SRC President'}),
+            'pledge': forms.Textarea(attrs={'rows': 4, 'placeholder': 'Tell students what you want to give them...'}),
+            'photo': forms.FileInput(attrs={'accept': 'image/*'}),
+        }
+
+    def clean_photo(self):
+        f = self.cleaned_data.get('photo')
+        if f:
+            inspect_image(f)
+        return f
+
+
+class StudentVoiceForm(forms.ModelForm):
+    class Meta:
+        model = StudentVoice
+        fields = ['student_name', 'candidate_name', 'side', 'like_about', 'improve']
+        labels = {
+            'student_name': 'Your fruit name (optional)',
+            'candidate_name': 'Candidate name (optional)',
+            'side': 'Side (optional)',
+            'like_about': 'What do you like about your candidate?',
+            'improve': 'What do you want them to improve?',
+        }
+        widgets = {
+            'student_name': forms.TextInput(attrs={'placeholder': 'Leave blank to stay anonymous'}),
+            'candidate_name': forms.TextInput(attrs={'placeholder': 'Candidate name'}),
+            'side': forms.Select(choices=[('', 'Choose a side (optional)')] + list(STREET_CHOICES)),
+            'like_about': forms.Textarea(attrs={'rows': 3, 'placeholder': 'What you like...'}),
+            'improve': forms.Textarea(attrs={'rows': 3, 'placeholder': 'What should be improved...'}),
+        }
+
+    def clean(self):
+        cd = super().clean()
+        if not (cd.get('like_about') or '').strip() and not (cd.get('improve') or '').strip():
+            raise forms.ValidationError('Please write what you like or what you want improved.')
+        return cd

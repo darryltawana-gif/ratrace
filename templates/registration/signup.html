@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block content %}
 <div class="card narrow">
-  <h2>Create your account</h2>
+  <h2>Join SRC Election Street</h2>
   {% if user.is_authenticated %}
   <div class="msg">You are signed in as <b>{{ user.username }}</b>. Creating a new account will switch you to it. You can log back into this one any time.</div>
   {% endif %}
@@ -24,13 +24,13 @@
         {% for e in form.phone.errors %}<div class="err">{{ e }}</div>{% endfor %}
       </div>
     </div>
-    <p class="msg-note">Give us an email address or a phone number — at least one is required. It is stored securely with your account so we can reach you.</p>
+    <p class="msg-note">Give us an email address or a phone number â€” at least one is required. It is stored securely with your account so we can reach you.</p>
 
     <label for="id_password">Password</label>
     {{ form.password }}
     {% for e in form.password.errors %}<div class="err">{{ e }}</div>{% endfor %}
 
-    <button class="btn" style="width:100%;margin-top:16px">Create account</button>
+    <button class="btn" style="width:100%;margin-top:16px">Join as a Student</button>
   </form>
   <p class="muted" style="margin-top:14px">Already have an account? <a href="{% url 'login' %}">Login</a></p>
 </div>

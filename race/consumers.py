@@ -399,3 +399,17 @@ class ChatConsumer(Base):
             [res["to_user_id"]],
             {"title": f"💬 {res['from_label']}", "body": text[:120], "url": res["room_url"],
              "tag": f"chat-{self.room_id}"}, 3600)
+
+class StreetConsumer(Base):
+    async def connect(self):
+        self.street = self.scope['url_route']['kwargs']['street']
+        if self.street not in ('zinasu', 'zicosu'):
+            await self.close()
+            return
+        self.group = f'street_{self.street}'
+        await self.channel_layer.group_add(self.group, self.channel_name)
+        await self.accept()
+
+    async def disconnect(self, code):
+        if hasattr(self, 'group'):
+            await self.channel_layer.group_discard(self.group, self.channel_name)

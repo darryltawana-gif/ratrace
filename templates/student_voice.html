@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+ .voice-grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:18px;align-items:start}
+ @media (max-width:900px){.voice-grid{grid-template-columns:1fr}}
+ .voice-item{padding:14px 0;border-bottom:1px dashed #dbe5f3}
+ .voice-item:last-child{border-bottom:0}
+ .voice-meta{font-size:.8rem;color:var(--muted);font-weight:700;margin-bottom:6px}
+ .voice-block{margin-top:6px}
+ .voice-block b{display:block;font-size:.84rem;color:#24365c;margin-bottom:2px}
+</style>
+
+<div class="hero" style="margin-bottom:20px">
+  <span class="eyebrow">The Student Voice</span>
+  <h1 style="margin:8px 0 10px;font-size:clamp(1.8rem,4vw,3rem)">Speak up, students</h1>
+  <p style="max-width:760px;color:#dbe7ff;margin:0">Leave live comments about your candidates. Share what you like about them and what you want them to improve.</p>
+</div>
+
+<div class="voice-grid">
+  <div class="card">
+    <h2 style="margin-top:0">Leave your voice</h2>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="field">
+        <label for="id_student_name">Your fruit name (optional)</label>
+        {{ form.student_name }}
+        {% for e in form.student_name.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="id_candidate_name">Candidate name (optional)</label>
+        {{ form.candidate_name }}
+        {% for e in form.candidate_name.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="id_side">Side (optional)</label>
+        {{ form.side }}
+        {% for e in form.side.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="id_like_about">What do you like about your candidate?</label>
+        {{ form.like_about }}
+        {% for e in form.like_about.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="id_improve">What do you want them to improve?</label>
+        {{ form.improve }}
+        {% for e in form.improve.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      </div>
+      <button class="btn" type="submit">Post my voice</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">What students are saying</h2>
+    {% for v in voices %}
+      <div class="voice-item">
+        <div class="voice-meta">
+          {{ v.student_name|default:"Anonymous Student" }}
+          {% if v.candidate_name %} · about <b>{{ v.candidate_name }}</b>{% endif %}
+          {% if v.side %} · {{ v.get_side_display }}{% endif %}
+          · {{ v.created|date:"d M Y, H:i" }}
+        </div>
+        {% if v.like_about %}
+          <div class="voice-block"><b>What I like</b><div style="white-space:pre-wrap">{{ v.like_about }}</div></div>
+        {% endif %}
+        {% if v.improve %}
+          <div class="voice-block"><b>What should improve</b><div style="white-space:pre-wrap">{{ v.improve }}</div></div>
+        {% endif %}
+      </div>
+    {% empty %}
+      <div class="empty">No voices yet. Be the first student to speak.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

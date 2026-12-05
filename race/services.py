@@ -943,3 +943,83 @@ def push_race_started(race, reopened=False):
     except Exception:
         log.exception("push_race_started failed")
         return 0
+
+# ------------------------------- SRC Election Street -------------------------------
+
+import random
+
+def ensure_student_profile(user):
+    from .models import StudentProfile, FRUIT_NAMES
+    sp = getattr(user, 'student_profile', None)
+    if sp:
+        return sp
+    # assign a unique fruit name
+    used = set(StudentProfile.objects.values_list('fruit_name', flat=True))
+    available = [n for n in FRUIT_NAMES if n not in used]
+    if not available:
+        # fallback: Fruit + number
+        base = random.choice(FRUIT_NAMES)
+        n = StudentProfile.objects.count() + 1
+        name = f"{base}{n}"
+    else:
+        name = random.choice(available)
+    sp, _ = StudentProfile.objects.get_or_create(user=user, defaults={'fruit_name': name})
+    return sp
+
+
+def candidate_for(user):
+    from .models import CandidateProfile
+    return CandidateProfile.objects.filter(user=user, active=True).first()
+
+
+def street_candidates(street):
+    from .models import CandidateProfile
+    return CandidateProfile.objects.filter(side=street, active=True).select_related('user')
+
+
+def street_messages(street, limit=200):
+    from .models import StreetMessage
+    return list(StreetMessage.objects.filter(street=street).select_related('sender', 'talk_to_candidate').order_by('-created')[:limit])[::-1]
+
+
+def serialize_street_message(m, current_user=None):
+    from .models import StreetReaction
+    reactions = {}
+    for r in m.reactions.all():
+        reactions.setdefault(r.emoji, []).append(r.user_id)
+    return {
+        'id': m.id,
+        'street': m.street,
+        'text': m.text,
+        'sender_label': m.sender_label or 'Student',
+        'is_system': m.is_system,
+        'created': m.created.isoformat(),
+        'mine': bool(current_user and m.sender_id == current_user.id),
+        'talk_to': ({'id': m.talk_to_candidate_id, 'name': m.talk_to_candidate.display_name,
+                     'position': m.talk_to_candidate.position} if m.talk_to_candidate_id else None),
+        'reactions': [{'emoji': e, 'count': len(uids), 'mine': bool(current_user and current_user.id in uids)}
+                      for e, uids in reactions.items()],
+    }
+
+
+def push_to_all(payload, ttl=3600, exclude_user_id=None):
+    try:
+        qs = PushSubscription.objects.all()
+        if exclude_user_id:
+            qs = qs.exclude(user_id=exclude_user_id)
+        subs = list(qs.values('endpoint', 'p256dh', 'auth'))
+        return _dispatch(subs, payload, ttl)
+    except Exception:
+        log.exception('push_to_all failed')
+        return 0
+
+
+def push_talk_request(street, candidate, requester_label):
+    payload = {
+        'title': '?? A student wants to talk!',
+        'body': f'{requester_label} wants to talk to {candidate.display_name} ({candidate.get_side_display()} - {candidate.position}) on {candidate.get_side_display()} Street.',
+        'url': f'/community/{street}/',
+        'tag': f'talk-{street}-{candidate.id}',
+        'sticky': True,
+    }
+    return push_to_all(payload, ttl=3600)

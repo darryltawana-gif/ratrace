@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:760px;margin:0 auto;">
+  <p class="eyebrow" style="color:var(--blue)">Candidate account</p>
+  <h1 style="margin:4px 0 8px">Set your candidate profile</h1>
+  <p class="muted">Fill in your details so students can know you and talk to you. You can come back any time to replace your picture or update your information.</p>
+
+  <form method="post" enctype="multipart/form-data" style="margin-top:18px">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="field">
+      <label for="id_side">Your side</label>
+      {{ form.side }}
+      {% for e in form.side.errors %}<div class="err">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="id_display_name">Your name</label>
+      {{ form.display_name }}
+      {% for e in form.display_name.errors %}<div class="err">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="id_position">Your campaign position</label>
+      {{ form.position }}
+      {% for e in form.position.errors %}<div class="err">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="id_photo">Insert picture</label>
+      {% if candidate and candidate.photo %}
+        <div style="margin-bottom:10px">
+          <img src="{{ candidate.photo.url }}" alt="Current photo" style="width:110px;height:110px;object-fit:cover;border-radius:16px;border:1px solid var(--border)">
+          <div class="muted" style="font-size:.82rem;margin-top:4px">Current picture. Choose a new one below to replace it.</div>
+        </div>
+      {% endif %}
+      {{ form.photo }}
+      {% for e in form.photo.errors %}<div class="err">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="id_pledge">What you want to give to the students</label>
+      {{ form.pledge }}
+      {% for e in form.pledge.errors %}<div class="err">{{ e }}</div>{% endfor %}
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <button class="btn" type="submit">Save my candidate profile</button>
+      <a class="btn light" href="{% url 'home' %}">Cancel</a>
+    </div>
+  </form>
+
+  {% if candidate %}
+  <hr style="border:0;border-top:1px solid #e5ebf5;margin:22px 0">
+  <form method="post" action="{% url 'candidate_delete' %}" onsubmit="return confirm('Remove your candidate profile?');">
+    {% csrf_token %}
+    <button class="btn light" type="submit" style="color:#b00320">Remove my candidate profile</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

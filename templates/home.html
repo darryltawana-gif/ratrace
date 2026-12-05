@@ -1,397 +1,115 @@
 {% extends "base.html" %}
+{% load static %}
 {% block content %}
 <style>
- .hero3d{background:linear-gradient(130deg,#07152f 0%,#10244c 52%,#173265 100%);border-radius:26px;
-   border-bottom:5px solid #d90429;overflow:hidden;padding:34px 28px;position:relative;box-shadow:0 18px 48px rgba(7,21,47,.28)}
- .hero3d:after{content:"";position:absolute;right:-70px;top:-80px;width:300px;height:300px;border-radius:50%;
-   background:radial-gradient(circle,rgba(37,99,235,.3),rgba(37,99,235,0) 70%)}
- @media (max-width:760px){.hero3d{padding:26px 18px;text-align:center}}
- .hero3d h1{color:#fff;font-size:3rem;margin:0;letter-spacing:-.03em}
- .hero3d h1 span{color:var(--brand-light)}
- .tagline{color:#c3d4f4;font-weight:800;font-size:1.16rem;max-width:560px;margin:.5em auto 1.1em;line-height:1.4;
-   text-shadow:0 1px 0 rgba(0,0,0,.18)}
- .hero-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
- .live-pill{display:inline-flex;align-items:center;gap:8px;background:#e8f8ee;border:1px solid #a9dfbe;
-   color:#0f6b3d;border-radius:999px;padding:9px 15px;font-weight:800;text-decoration:none;font-size:.92rem}
- .live-pill:hover{background:#d9f3e4}
- @media (max-width:440px){
-   .hero3d h1{font-size:2.3rem}
-   .hero-actions.tight{flex-wrap:nowrap;gap:8px}
-   .hero-actions.tight .btn{flex:1 1 auto;min-width:0;padding:11px 10px;font-size:.98rem;white-space:nowrap}
-   .hero-actions.tight .live-pill{flex:0 0 auto;padding:8px 11px;font-size:.85rem;gap:6px}
-   .hero-actions.tight .live-word{display:none}
- }
- .section-head{display:flex;align-items:center;gap:12px;margin:30px 0 12px;flex-wrap:wrap}
- .section-head h2{margin:0;white-space:nowrap}
- .section-head:after{content:"";flex:1;height:2px;background:var(--border);min-width:20px}
- .seller-count{color:#5b6b8c;font-size:.9rem;font-weight:700}
- .empty{background:#fbfcff;border:1px dashed #c5d0ea;border-radius:16px;padding:22px;text-align:center;color:#5b6b8c}
- .wins{font-size:.76rem;color:#5b6b8c;font-weight:700}
-
- /* Compact My Circle box */
- .mini-circle{background:#fff;border:1px solid var(--border);border-radius:18px;padding:14px 16px;margin:14px 0;
-   box-shadow:var(--shadow)}
- .mini-circle .mc-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
- .mini-circle .mc-head h3{margin:0;font-size:1.05rem}
- .mini-circle .mc-links{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
- .mini-circle .members{display:flex;gap:10px;overflow-x:auto;padding:2px 0 4px}
- .mini-circle .person{display:flex;align-items:center;gap:8px;min-width:150px;text-decoration:none;color:inherit}
- .mini-circle .person .avatar{width:36px;height:36px}
- .mini-circle .person b{display:block;font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .mini-circle .person span{font-size:.72rem;color:#5b6b8c}
- .mini-circle .person.wide{min-width:220px}
-
- /* Hall of Fame */
- .hall-scroll{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 12px;
-   -webkit-overflow-scrolling:touch}
- .hall-scroll .hall-card{min-width:290px;max-width:290px;scroll-snap-align:start;display:flex;gap:12px;align-items:center;
-   background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px}
- .hall-scroll .hall-card .avatar{width:48px;height:48px}
- .hall-scroll .hall-card .hc{flex:1;min-width:0}
- .hall-scroll .hall-card .hc b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .hall-scroll .hall-card .hc small{color:#5b6b8c;display:block;font-size:.75rem}
-
- /* Seller mode */
- .seller-hero{position:relative;overflow:hidden;display:flex;gap:20px;align-items:center;flex-wrap:wrap;
-   background:linear-gradient(125deg,#081226 0%,#10244c 55%,#1a3a78 100%);color:#ffffff;
-   border:0;border-radius:24px;padding:24px;box-shadow:var(--shadow-lg)}
- .seller-hero:before{content:"";position:absolute;right:-70px;top:-100px;width:280px;height:280px;
-   border-radius:50%;background:radial-gradient(circle,rgba(37,99,235,.4),rgba(37,99,235,0) 68%)}
- .seller-hero:after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;
-   background:linear-gradient(90deg,var(--brand),var(--brand-light) 42%,var(--accent))}
- .seller-hero .avatar{width:96px;height:96px;border-width:3px;border-color:rgba(255,255,255,.7);
-   position:relative;z-index:1;box-shadow:0 10px 24px rgba(0,0,0,.28)}
- .seller-hero .info{position:relative;z-index:1;flex:1;min-width:210px}
- .seller-hero .info .eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:.7rem;font-weight:900;
-   letter-spacing:.14em;text-transform:uppercase;color:#9fc0ff;margin-bottom:4px}
- .seller-hero h2{margin:0;font-size:1.8rem;color:#ffffff}
- .seller-hero .info .muted{color:#c9d8f4 !important}
- .seller-hero .chip{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22);color:#ffffff}
- .seller-hero .chip.win{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.26);color:#ffffff}
- .seller-hero .btn.ghost{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.32);color:#ffffff}
- .seller-hero .btn.ghost:hover{background:rgba(255,255,255,.16)}
- .seller-hero .row{margin-top:10px}
- .deals-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
- @media (max-width:560px){.deals-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
- .deal{background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px;display:flex;gap:10px;align-items:center}
- .deal .avatar{width:38px;height:38px}
- .deal .who{min-width:0}
- .deal .who b{display:block;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .deal .who span{font-size:.74rem;color:#5b6b8c;display:block}
- .my-races{display:grid;gap:10px}
- .my-race{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--border);
-   border-left:6px solid #0f9d58;border-radius:16px;padding:13px 15px;box-shadow:var(--shadow)}
- .my-race .mr-body{flex:1;min-width:180px}
- .my-race .mr-body b{display:block}
- .my-race .mr-body span{font-size:.82rem;color:#5b6b8c}
- .my-race .items{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
- .live-card{border-left:6px solid #0f9d58 !important;border-radius:16px !important}
- .live-card .items{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
-
- /* Role chooser: the first decision for a brand-new account */
- .role-chooser{background:linear-gradient(180deg,#ffffff,#f7faff);border:1px solid var(--border);
-   border-radius:22px;padding:22px;margin:0 0 18px;box-shadow:var(--shadow)}
- .role-chooser .rc-head{margin-bottom:14px}
- .role-chooser .eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:.7rem;font-weight:900;
-   letter-spacing:.13em;text-transform:uppercase;color:var(--accent-dark)}
- .role-chooser h2{margin:4px 0 4px;font-size:1.35rem}
- .role-chooser p{margin:0;color:var(--muted);font-size:.92rem}
- .rc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
- @media (max-width:700px){.rc-grid{grid-template-columns:1fr}}
- .rc-grid form{margin:0;display:flex}
- .role-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;width:100%;text-align:left;
-   background:#ffffff;border:1.5px solid #dbe5f5;border-radius:16px;padding:16px;cursor:pointer;
-   transition:transform .16s,box-shadow .16s,border-color .16s;color:var(--ink)}
- .role-card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:#b9cdf3}
- .role-card .rc-icon{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;
-   border-radius:13px;font-size:1.35rem;background:var(--accent-soft)}
- .role-card.seller .rc-icon{background:#fff1f4}
- .role-card .rc-body b{display:block;font-size:1.05rem;margin-bottom:2px}
- .role-card .rc-body span{display:block;font-size:.84rem;color:var(--muted);line-height:1.45}
- .role-card .rc-go{font-weight:900;font-size:.82rem;color:var(--accent-dark);margin-top:2px}
- .role-card.seller .rc-go{color:var(--brand-dark)}
+ .home-hero{text-align:center;padding:30px 24px}
+ .home-hero .logo-wrap{display:flex;justify-content:center;margin-bottom:14px}
+ .school-logo{width:120px;height:120px;object-fit:contain;border-radius:20px;background:#fff;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+ .home-hero h1{margin:8px 0 10px;font-size:clamp(2rem,5vw,3.4rem);line-height:1.05;color:#fff}
+ .home-hero p{max-width:820px;margin:0 auto;color:#dbe7ff;font-size:1.05rem}
+ .logos-row{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:22px 0 6px}
+ .logos-row .side-logo{width:150px;max-width:42vw;height:150px;object-fit:contain;background:#fff;border-radius:22px;padding:10px;box-shadow:0 10px 28px rgba(11,31,75,.12);border:1px solid var(--border)}
+ .logos-row .side-logo.right{margin-left:auto}
+ @media (max-width:640px){.logos-row .side-logo{height:120px}}
+ .side-card{border-radius:24px;padding:24px;border:1px solid var(--border);box-shadow:0 10px 28px rgba(11,31,75,.08);background:#fff;min-height:100%}
+ .side-card.zinasu{border-top:6px solid #1d4ed8;background:linear-gradient(180deg,#f7faff,#ffffff)}
+ .side-card.zicosu{border-top:6px solid #d90429;background:linear-gradient(180deg,#fff8f9,#ffffff)}
+ .side-card h2{margin:0 0 6px;font-size:2rem}
+ .side-card .sub{color:var(--muted);margin:0 0 16px}
+ .candidate-mini{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed #e1e8f5}
+ .candidate-mini:last-child{border-bottom:0}
+ .candidate-mini img,.candidate-mini .ph{width:52px;height:52px;border-radius:14px;object-fit:cover;background:#eaf0ff;display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--navy);flex:none}
+ .candidate-mini .meta b{display:block}
+ .candidate-mini .meta span{font-size:.82rem;color:var(--muted)}
+ .big-action{display:block;text-align:center;padding:22px 24px;border-radius:22px;text-decoration:none;font-weight:900;font-size:1.25rem;color:#fff;background:linear-gradient(120deg,#0b1f4b,#2563eb 55%,#d90429);box-shadow:0 16px 34px rgba(11,31,75,.2);margin:22px 0}
+ .big-action:hover{transform:translateY(-2px)}
+ .big-action small{display:block;font-size:.9rem;font-weight:700;opacity:.92;margin-top:6px}
+ .voice-btn{display:block;text-align:center;padding:20px 24px;border-radius:22px;text-decoration:none;font-weight:900;font-size:1.2rem;color:var(--navy);background:linear-gradient(120deg,#fff6cc,#ffe28a);border:1px solid #f0d77a;box-shadow:0 10px 24px rgba(160,120,0,.12)}
+ .student-box{background:linear-gradient(180deg,#ffffff,#f7fbff);border:1px solid var(--border);border-radius:22px;padding:22px}
+ .anon-badge{display:inline-flex;align-items:center;gap:10px;background:#fff;border:1px solid #dbe6fb;border-radius:16px;padding:12px 16px;font-weight:800}
+ .anon-badge .fruit{width:44px;height:44px;border-radius:14px;background:#fff4c7;display:flex;align-items:center;justify-content:center;font-size:1.3rem}
 </style>
 
-{% if user.is_authenticated and role == 'seller' %}
-{# ------------------------------ SELLER MODE ------------------------------ #}
-<section class="card seller-hero">
-  {% if my_profile.photo %}<img class="avatar" src="{{ my_profile.photo.url }}" alt="{{ user.username }}">
-  {% else %}<div class="avatar ph" style="width:96px;height:96px;font-size:2.2rem">{{ user.username|slice:":1"|upper }}</div>{% endif %}
-  <div class="info">
-    <span class="eyebrow">🛍 Seller dashboard</span>
-    <h2>{{ user.username }}</h2>
-    <div class="row" style="gap:8px;margin:6px 0">
-      {% if my_profile.category_label %}<span class="chip">{{ my_profile.category_label }}</span>{% endif %}
-      {% if my_profile.wins %}<span class="chip win">🏆 {{ my_profile.wins }} win{{ my_profile.wins|pluralize }}</span>{% endif %}
-      {% if my_profile.shop_name %}<span class="chip">🏪 {{ my_profile.shop_name }}</span>{% endif %}
-    </div>
-    <p class="muted" style="margin:.2em 0">This is how customers see you. Keep your photo, shop location and products fresh.</p>
-    <div class="row">
-      <a class="btn" href="{% url 'my_posts' %}">🛍 My Posts</a>
-      <a class="btn ghost" href="{% url 'profile' %}">✏️ Edit profile</a>
-      <a class="btn ghost" href="{% url 'my_circle' %}">🤝 My Circle{% if circle_pending %} <span class="chip win">{{ circle_pending }}</span>{% endif %}</a>
-    </div>
+<section class="hero home-hero">
+  <div class="logo-wrap">
+    <img class="school-logo" src="{% static 'race/img1.jpg' %}" alt="School logo">
   </div>
+  <span class="eyebrow">Welcome to</span>
+  <h1>SRC Election Street</h1>
+  <p>This is where students get to know the SRC candidates and have a chance to talk to them and hear them. The students can also put reviews on your candidates based on what they like.</p>
 </section>
 
-{% if seller_active_races %}
-<div class="section-head"><h2>🔴 Your live races</h2><span class="seller-count">{{ seller_active_races|length }} active</span></div>
-<div class="my-races">
-  {% for r in seller_active_races %}
-  <div class="my-race">
-    <div class="mr-body">
-      <b>{{ r.product }}</b>
-      <span>Customer {{ r.customer.username }} · {{ r.location|default:"location shared in the room" }} · <span class="cd" data-end="{{ r.expires_at|date:'c' }}"></span></span>
-      <div class="items">
-        {% for it in r.items.all %}<span class="item-chip">{{ it.product }} <span class="qty">×{{ it.quantity }}</span></span>{% endfor %}
-      </div>
-    </div>
-    <a class="btn small green" href="{% url 'race_room' r.id %}">Open race →</a>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-
-<div class="section-head">
-  <h2>🛍 My Posts</h2>
-  <a class="btn small" href="{% url 'post_create' %}">+ New post</a>
-  <a class="seller-count" href="{% url 'my_posts' %}">Manage all →</a>
-</div>
-{% if seller_posts %}
-<div class="seller-grid">
-  {% for p in seller_posts %}
-  <a class="post-card" href="{% url 'my_posts' %}" style="text-decoration:none;color:inherit">
-    {% if p.image %}<img src="{{ p.image.url }}" alt="{{ p.title }}">
-    {% elif p.video %}<video src="{{ p.video.url }}" muted preload="metadata"></video>
-    {% else %}<div style="display:flex;align-items:center;justify-content:center;min-height:120px;font-size:2rem;background:#eef3ff">🎬</div>{% endif %}
-    <div class="pc-body">
-      <h4>{{ p.title }}</h4>
-      {% if p.price %}<b style="color:#0f9d58">{{ p.price }}</b>{% endif %}
-    </div>
-  </a>
-  {% endfor %}
-</div>
-{% else %}
-<div class="empty">No posts yet. Tap <b>+ New post</b> to show customers what you sell.</div>
-{% endif %}
-
-<div class="section-head">
-  <h2>🔴 Live races</h2>
-  <a class="live-pill" href="#live-races"><span class="dot"></span><span id="liveCount">{{ live_count }}</span> live now</a>
-</div>
-<div id="live-races"><div id="live"><p class="muted">Loading…</p></div></div>
-
-<div class="section-head"><h2>🕒 Recent activities</h2><span class="seller-count">customer → seller</span></div>
-<div class="deals-grid">
-  {% for r in deals %}
-  <div class="deal">
-    <div class="avatar ph">✔</div>
-    <div class="who"><b>{{ r.customer.username }} → {{ r.winner.display_name }}</b>
-      <span>“{{ r.product }}” · {{ r.started_at|date:"d M" }}</span></div>
-  </div>
-  {% empty %}
-  <p class="muted" style="grid-column:1/-1;margin:0">No completed deals yet. Win a race and your customer pairs will appear here.</p>
-  {% endfor %}
+<div class="logos-row">
+  <img class="side-logo left" src="{% static 'race/img2.jpg' %}" alt="ZINASU logo">
+  <img class="side-logo right" src="{% static 'race/zicosu.png' %}" alt="ZICOSU logo">
 </div>
 
-<div class="mini-circle">
-  <div class="mc-head">
-    <h3>🤝 My Circle</h3>
-    <div class="mc-links">
-      <a class="btn small ghost" href="{% url 'my_circle' %}">Manage</a>
+<div class="grid2" style="margin-top:10px;">
+  <div class="side-card zinasu">
+    <p class="eyebrow" style="color:#1d4ed8">Left Side</p>
+    <h2>ZINASU</h2>
+    <p class="sub">Candidates on the ZINASU side. Students can meet you here and talk to you.</p>
+    <a class="btn blue" href="{% url 'candidate_setup' %}?side=zinasu">Candidates set your profile and your position and put your picture and write what you want to give to the students</a>
+
+    <div style="margin-top:18px">
+      <div style="font-weight:900;margin-bottom:8px;color:#16336f">ZINASU Candidates</div>
+      {% for c in zinasu %}
+        <a class="candidate-mini" href="{% url 'candidate_public' c.id %}" style="text-decoration:none;color:inherit">
+          {% if c.photo %}<img src="{{ c.photo.url }}" alt="{{ c.display_name }}">{% else %}<div class="ph">{{ c.display_name|slice:":1"|upper }}</div>{% endif %}
+          <div class="meta">
+            <b>{{ c.display_name }}</b>
+            <span>{{ c.position }}</span>
+          </div>
+        </a>
+      {% empty %}
+        <div class="empty">No ZINASU candidates have set up their profile yet.</div>
+      {% endfor %}
     </div>
   </div>
-  <div class="members">
-    {% for c in seller_circles %}
-      <a class="person wide" href="{% url 'circle_chat' c.id %}">
-        <div class="avatar ph">👥</div>
-        <span><b>{{ c.customer.username }}'s Circle</b><span>Open the group chat</span></span>
-      </a>
-    {% empty %}
-      <p class="muted" style="margin:0">You are not in a Circle yet. When a customer trusts you, their Circle appears here.</p>
-    {% endfor %}
-  </div>
-  {% if circle_pending %}<p class="msg-note"><b>{{ circle_pending }}</b> Circle request{{ circle_pending|pluralize }} waiting for you.</p>{% endif %}
-</div>
 
-{% else %}
-{# --------------------------- CUSTOMER / GUEST MODE --------------------------- #}
-{% if user.is_authenticated and role == 'none' %}
-<section id="choose-role" class="role-chooser">
-  <div class="rc-head">
-    <span class="eyebrow">👋 Welcome, {{ user.username }}</span>
-    <h2>Choose how you want to use Rat Race</h2>
-    <p>Pick a side to begin. You can switch whenever you are free — nothing is locked in.</p>
-  </div>
-  <div class="rc-grid">
-    <form method="post" action="{% url 'set_role' 'customer' %}">{% csrf_token %}
-      <button class="role-card customer">
-        <span class="rc-icon">🛒</span>
-        <span class="rc-body"><b>I'm a Customer</b><span>Start a race, compare sellers, and let them compete for your business.</span></span>
-        <span class="rc-go">Start shopping →</span>
-      </button>
-    </form>
-    <form method="post" action="{% url 'set_role' 'seller' %}">{% csrf_token %}
-      <button class="role-card seller">
-        <span class="rc-icon">🛍</span>
-        <span class="rc-body"><b>I'm a Seller</b><span>Open your shop, join live races, and win customers with your best offer.</span></span>
-        <span class="rc-go">Start selling →</span>
-      </button>
-    </form>
-  </div>
-</section>
-{% endif %}
-<section class="hero3d">
-  <div>
-    <h1>The <span>Rat Race</span></h1>
-    <p class="tagline">The Customer is the King. Sellers compete to satisfy the Customer.</p>
-    <div class="hero-actions{% if user.is_authenticated %} tight{% endif %}">
-      {% if user.is_authenticated %}
-        {% if role == 'none' %}
-        <a class="btn" href="#choose-role" style="font-size:1.08rem;padding:12px 24px">👋 Choose your side</a>
-        {% elif active_race %}
-          {% if active_race.status == 'open' %}
-        <a class="btn" href="{% url 'race_room' active_race.id %}" style="font-size:1.08rem;padding:12px 24px">🔙 Back to Race</a>
-          {% else %}
-        <form method="post" action="{% url 'customer_reopen' active_race.id %}" style="margin:0">{% csrf_token %}
-          <button class="btn" style="font-size:1.08rem;padding:12px 24px">🔙 Back to Race</button>
-        </form>
-          {% endif %}
-        {% else %}
-        <a class="btn" href="{% url 'start' %}" style="font-size:1.08rem;padding:12px 24px">🛒 Start a Race</a>
-        {% endif %}
-        <a class="live-pill" href="#live-races"><span class="dot"></span><span id="liveCount">{{ live_count }}</span> live<span class="live-word"> race{{ live_count|pluralize }}</span></a>
-      {% else %}
-        <a class="btn" href="{% url 'signup' %}" style="font-size:1.08rem;padding:12px 24px">Create free account</a>
-        <a class="btn ghost" style="background-color:transparent;color:#fff;border-color:#6f8cc9" href="{% url 'login' %}">Login</a>
-        <a class="live-pill" href="#live-races"><span class="dot"></span><span id="liveCount">{{ live_count }}</span> live<span class="live-word"> race{{ live_count|pluralize }}</span></a>
-      {% endif %}
+  <div class="side-card zicosu">
+    <p class="eyebrow" style="color:#d90429">Right Side</p>
+    <h2>ZICOSU</h2>
+    <p class="sub">Candidates on the ZICOSU side. Students can meet you here and talk to you.</p>
+    <a class="btn" href="{% url 'candidate_setup' %}?side=zicosu">Candidates set your profile and your position and put your picture and write what you want to give to the students</a>
+
+    <div style="margin-top:18px">
+      <div style="font-weight:900;margin-bottom:8px;color:#7b1020">ZICOSU Candidates</div>
+      {% for c in zicosu %}
+        <a class="candidate-mini" href="{% url 'candidate_public' c.id %}" style="text-decoration:none;color:inherit">
+          {% if c.photo %}<img src="{{ c.photo.url }}" alt="{{ c.display_name }}">{% else %}<div class="ph">{{ c.display_name|slice:":1"|upper }}</div>{% endif %}
+          <div class="meta">
+            <b>{{ c.display_name }}</b>
+            <span>{{ c.position }}</span>
+          </div>
+        </a>
+      {% empty %}
+        <div class="empty">No ZICOSU candidates have set up their profile yet.</div>
+      {% endfor %}
     </div>
   </div>
-</section>
-
-{% if user.is_authenticated and role == 'customer' %}
-<div class="mini-circle">
-  <div class="mc-head">
-    <h3>🤝 My Circle{% if circle_members %} <span class="chip">{{ circle_members|length }}</span>{% endif %}</h3>
-    <div class="mc-links">
-      <a class="btn small navy" href="{% url 'circle_chat' circle.id %}">💬 Talk to Sellers</a>
-      <a class="btn small ghost" href="{% url 'my_circle' %}">Manage</a>
-    </div>
-  </div>
-  <div class="members">
-    {% for m in circle_members %}
-      <a class="person" href="{% url 'seller_public' m.user.id %}">
-        {% if m.photo %}<img class="avatar" src="{{ m.photo }}" alt="">{% else %}<div class="avatar ph">{{ m.name|slice:":1"|upper }}</div>{% endif %}
-        <span><b>{{ m.name }}</b><span>{{ m.category|default:"Seller" }}</span>
-          {% include "includes/review_badges.html" with badges=m.review_badges compact=1 limit=1 %}</span>
-      </a>
-    {% empty %}
-      <p class="muted" style="margin:0">Your Circle is empty. Open a seller and tap <b>Add to My Circle</b>.</p>
-    {% endfor %}
-  </div>
-  {% if circle_pending %}<p class="msg-note">{{ circle_pending }} request{{ circle_pending|pluralize }} waiting for a seller to accept.</p>{% endif %}
-</div>
-{% elif not user.is_authenticated %}
-<div class="mini-circle">
-  <div class="mc-head">
-    <h3>🤝 My Circle</h3>
-    <div class="mc-links"><a class="btn small" href="{% url 'login' %}">Login</a><a class="btn small ghost" href="{% url 'signup' %}">Create account</a></div>
-  </div>
-  <p class="muted" style="margin:0">Build a Circle of trusted sellers and chat with them as a group.</p>
-</div>
-{% endif %}
-
-<div class="section-head"><h2>👑 Hall of Fame</h2><span class="chip win">Quality Check</span></div>
-<p class="muted" style="margin-top:-4px">Sellers recognised for <b>Good Quality</b> and being <b>Comfortable to talk to</b>. Scroll sideways to meet more.</p>
-<div class="hall-scroll">
-  {% for p in hall %}
-  <a class="hall-card" href="{% url 'seller_public' p.user.id %}" style="text-decoration:none;color:inherit">
-    {% if p.photo %}<img class="avatar" src="{{ p.photo.url }}" alt="">{% else %}<div class="avatar ph">{{ p.user.username|slice:":1"|upper }}</div>{% endif %}
-    <div class="hc"><b>{{ p.user.username }}</b>
-      {% include "includes/review_badges.html" with badges=p.review_badges compact=1 limit=2 %}
-      <small>Quality checked · trusted by customers</small></div>
-  </a>
-  {% empty %}
-  <p class="muted">No one has reached the Hall of Fame yet.</p>
-  {% endfor %}
 </div>
 
-<div class="section-head"><h2>🔴 Live races</h2></div>
-<div id="live-races"><div id="live"><p class="muted">Loading…</p></div></div>
-
-<div class="section-head">
-  <h2>🛍 Sellers</h2>
-  <span class="seller-count">{{ sellers|length }} seller{{ sellers|length|pluralize }} on the platform</span>
-</div>
-
-{% if sellers %}
-<div class="seller-grid">
-  {% for s in sellers %}
-  <a class="seller-card" href="{% url 'seller_public' s.user.id %}">
-    {% if s.photo %}<img class="avatar" src="{{ s.photo.url }}" alt="{{ s.user.username }}">
-    {% else %}<div class="avatar ph" style="width:64px;height:64px;font-size:1.5rem">{{ s.user.username|slice:":1"|upper }}</div>{% endif %}
-    <span class="nm">{{ s.user.username }}</span>
-    {% if s.shop_name %}<span class="cat">🏪 {{ s.shop_name }}</span>
-    {% elif s.category_label %}<span class="cat">{{ s.category_label }}</span>{% endif %}
-    {% include "includes/review_badges.html" with badges=s.review_badges compact=1 limit=2 %}
-    {% include "includes/badge.html" with badge=s.badge %}
-    {% if s.wins %}<span class="wins">🏆 {{ s.wins }} win{{ s.wins|pluralize }}</span>{% endif %}
-  </a>
-  {% endfor %}
-</div>
-{% else %}
-<div class="empty">No sellers have signed up yet. Sellers appear here as soon as they join.</div>
-{% endif %}
-
-<div class="card tip">
-  <h3>🔔 Never miss a race: alerts work even when the site is closed</h3>
-  <ol>
-    <li>Log in and tap <b>Turn on alerts</b> in the banner at the top, then choose <b>Allow</b>. Do this once on every phone or computer you use.</li>
-    <li><b>iPhone / iPad:</b> first tap Share → <i>Add to Home Screen</i>, open The Rat Race from your home screen, then turn on alerts (needs iOS 16.4 or newer).</li>
-    <li><b>Android:</b> install the site (Chrome menu ⋮ → <i>Add to Home screen</i>) and turn off battery saver for your browser.</li>
-    <li>Swiping the site away is fine. Please don't "Force stop" your browser.</li>
-  </ol>
+<div class="student-box" style="margin-top:22px;">
+  <p class="eyebrow" style="color:#0b6b3a">Fellow Students side</p>
+  <h2 style="margin:4px 0 8px">Students, join anonymously</h2>
+  <p class="muted" style="margin-top:0;max-width:760px">This is where fellow students sign up. Each student receives an avatar and is given a fruit name automatically that they will use in the platform to remain anonymous.</p>
   {% if user.is_authenticated %}
-  <button type="button" class="btn small" onclick="testAlert()">📨 Send me a test alert</button>
-  <span class="muted" style="font-size:.9rem">Tip: after tapping, close the site and watch for the alert.</span>
+    <div class="anon-badge">
+      <span class="fruit">🍊</span>
+      <span>You are signed in as <span style="color:var(--navy)">{{ my_student.fruit_name }}</span><br><span class="muted" style="font-weight:600;font-size:.82rem">Your fruit name keeps you anonymous.</span></span>
+    </div>
+  {% else %}
+    <a class="btn green" href="{% url 'signup' %}">Student Sign Up (get your fruit name)</a>
+    <span class="muted" style="margin-left:10px">Already signed up? <a href="{% url 'login' %}">Login</a></span>
   {% endif %}
 </div>
-{% endif %}
-{% endblock %}
 
-{% block scripts %}
-<script>
-function itemChips(items){
-  if (!items || !items.length) return '';
-  return `<div class="items">${items.map(it =>
-    `<span class="item-chip">${esc(it.product)} <span class="qty">×${it.quantity || 1}</span> <span class="muted">budget ${esc(it.budget)}</span></span>`
-  ).join('')}</div>`;
-}
-async function refreshLive(){
-  const box = document.getElementById('live');
-  if (!box) return;
-  try {
-    const r = await fetch('/api/live-races/'); const d = await r.json();
-    const count = d.races.length;
-    document.querySelectorAll('#liveCount').forEach(el => el.textContent = count);
-    if (!count){ box.innerHTML='<p class="muted">No live races right now.</p>'; return; }
-    box.innerHTML = d.races.map(x => `
-      <div class="card live-card">
-        <span class="dot"></span><b>${esc(x.product)}</b>
-        <span class="chip">${x.item_count > 1 ? x.item_count + ' products' : 'Budget ' + esc(x.budget)}</span><br>
-        ${itemChips(x.items)}
-        <span class="muted">Started ${new Date(x.started_at).toLocaleTimeString()} · Spots left ${x.slots_left}/10 ·
-        <span class="cd" data-end="${esc(x.expires_at)}"></span></span><br><br>
-        ${ROLE !== 'customer' ? `<a class="btn green pulse" href="/race/${x.id}/">Enter Race</a>` : ''}
-      </div>`).join('');
-  } catch (e) {}
-}
-setInterval(()=>{ document.querySelectorAll('.cd').forEach(el=>{
-  if (!el.dataset.end) return;
-  const s=Math.max(0,Math.floor((new Date(el.dataset.end)-Date.now())/1000));
-  el.textContent=`⏱ ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} left`; if(s===0) refreshLive(); });},1000);
-document.addEventListener('lobby', refreshLive);
-refreshLive(); setInterval(refreshLive, 20000);
-</script>
+<a class="big-action" href="{% url 'community' %}">
+  Students and Candidates Community
+  <small>Enter the streets, talk to candidates, and join the live conversation.</small>
+</a>
+
+<a class="voice-btn" href="{% url 'student_voice' %}">The Student Voice</a>
+<p class="muted" style="text-align:center;margin-top:10px">Share what you like about your candidates and what you want them to improve.</p>
 {% endblock %}

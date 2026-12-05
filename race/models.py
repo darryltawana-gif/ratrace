@@ -532,3 +532,99 @@ class Comment(models.Model):
 
     def __str__(self):
         return f"{self.name}: {self.message[:40]}"
+
+
+# ------------------------------- SRC Election Street -------------------------------
+
+STREET_CHOICES = [("zinasu", "ZINASU"), ("zicosu", "ZICOSU")]
+
+FRUIT_NAMES = [
+    "Mango", "Banana", "Apple", "Orange", "Pineapple", "Guava", "Papaya", "Lemon",
+    "Grape", "Peach", "Pear", "Plum", "Cherry", "Coconut", "Avocado", "Kiwi",
+    "Lychee", "Melon", "Berry", "Apricot", "Fig", "Lime", "Naartjie", "Tangerine",
+    "Strawberry", "Watermelon", "Passion", "Pawpaw", "Granadilla", "Mulberry",
+]
+
+
+class StudentProfile(models.Model):
+    """Anonymous identity for a student."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="student_profile")
+    fruit_name = models.CharField(max_length=40, unique=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.fruit_name
+
+    @property
+    def avatar(self):
+        # A stable fruit "avatar" label; templates can show the name in a badge.
+        return self.fruit_name[:1].upper()
+
+
+class CandidateProfile(models.Model):
+    """A candidate's public campaign profile."""
+    SIDE = STREET_CHOICES
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="candidate_profile")
+    side = models.CharField(max_length=10, choices=SIDE)
+    display_name = models.CharField(max_length=120)
+    position = models.CharField(max_length=120)
+    pledge = models.TextField(help_text="What you want to give to the students")
+    photo = models.ImageField(upload_to="candidates/", blank=True, null=True)
+    active = models.BooleanField(default=True)
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["side", "position", "display_name"]
+
+    def __str__(self):
+        return f"{self.display_name} ({self.get_side_display()} - {self.position})"
+
+
+class StreetMessage(models.Model):
+    """A message in a street group chat (ZINASU or ZICOSU)."""
+    street = models.CharField(max_length=10, choices=STREET_CHOICES, db_index=True)
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                               on_delete=models.SET_NULL, related_name="street_messages")
+    sender_label = models.CharField(max_length=120, blank=True, default="")
+    text = models.TextField()
+    is_system = models.BooleanField(default=False)
+    talk_to_candidate = models.ForeignKey(CandidateProfile, null=True, blank=True,
+                                          on_delete=models.SET_NULL, related_name="talk_requests")
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created", "id"]
+
+    def __str__(self):
+        return f"[{self.street}] {self.sender_label}: {self.text[:40]}"
+
+
+class StreetReaction(models.Model):
+    """Emoji reaction on a street message."""
+    message = models.ForeignKey(StreetMessage, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="street_reactions")
+    emoji = models.CharField(max_length=16)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("message", "user", "emoji")]
+
+    def __str__(self):
+        return f"{self.user_id} {self.emoji}"
+
+
+class StudentVoice(models.Model):
+    """A student's live comment/voice about candidates."""
+    student_name = models.CharField(max_length=80, blank=True, default="")
+    candidate_name = models.CharField(max_length=120, blank=True, default="")
+    side = models.CharField(max_length=10, choices=STREET_CHOICES, blank=True, default="")
+    like_about = models.TextField(blank=True, default="")
+    improve = models.TextField(blank=True, default="")
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created"]
+
+    def __str__(self):
+        return f"{self.student_name or 'Student'} on {self.candidate_name or 'candidates'}"
