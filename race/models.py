@@ -591,6 +591,8 @@ class StreetMessage(models.Model):
     is_system = models.BooleanField(default=False)
     talk_to_candidate = models.ForeignKey(CandidateProfile, null=True, blank=True,
                                           on_delete=models.SET_NULL, related_name="talk_requests")
+    reply_to = models.ForeignKey("self", null=True, blank=True,
+                                 on_delete=models.SET_NULL, related_name="replies")
     created = models.DateTimeField(default=timezone.now)
 
     class Meta:

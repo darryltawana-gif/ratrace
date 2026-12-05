@@ -51,6 +51,19 @@
  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#0b1f4b;color:#fff;padding:14px 18px;border-radius:16px;box-shadow:0 18px 40px rgba(0,0,0,.28);font-weight:800;max-width:90vw;z-index:80;opacity:0;pointer-events:none;transition:all .25s}
  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
  .toast small{display:block;font-weight:600;opacity:.85;margin-top:4px}
+ .msg-actions{display:flex;gap:8px;margin-top:6px}
+ .msg-actions button{border:none;background:none;padding:0;font:inherit;font-size:.76rem;font-weight:800;color:#3b5b96;cursor:pointer}
+ .msg-actions button:hover{text-decoration:underline}
+ .msg-actions button.danger{color:#b00320}
+ .quote{display:block;width:100%;text-align:left;border:none;border-left:3px solid #9db8ea;background:#f1f6ff;color:#27406d;border-radius:8px;padding:7px 10px;margin-bottom:7px;font:inherit;font-size:.8rem;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .quote b{color:#16336f}
+ .msg-row.flash .bubble{animation:flash 1.4s ease}
+ @keyframes flash{0%,100%{box-shadow:0 2px 8px rgba(11,31,75,.04)}30%{box-shadow:0 0 0 3px rgba(37,99,235,.45)}}
+ .reply-bar{display:flex;align-items:center;gap:10px;margin-top:10px;padding:8px 12px;border-left:4px solid var(--blue);background:#eef5ff;border-radius:10px;font-size:.82rem;color:#27406d}
+ .reply-bar[hidden]{display:none}
+ .reply-bar .grow{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .reply-bar button{border:none;background:none;font-size:1.1rem;line-height:1;color:#54678f;cursor:pointer;padding:2px 4px}
+ .you-note{font-size:.8rem;color:var(--muted);font-weight:700;margin-top:10px}
 </style>
 
 <div class="street-title" style="margin-bottom:16px">
@@ -77,7 +90,11 @@
             <div class="pos">{{ c.position }}</div>
           </div>
         </div>
-        <button class="talk-btn" data-candidate-id="{{ c.id }}" data-candidate-name="{{ c.display_name|escape }}">I want to talk to {{ c.display_name }}</button>
+        {% if my_candidate and my_candidate.id == c.id %}
+          <div class="you-note">This is your candidate profile.</div>
+        {% else %}
+          <button class="talk-btn" data-candidate-id="{{ c.id }}" data-candidate-name="{{ c.display_name|escape }}">I want to talk to {{ c.display_name }}</button>
+        {% endif %}
       </div>
       {% empty %}
         <div class="empty">No candidates in this street yet.</div>
@@ -110,6 +127,10 @@
       <button type="button" data-emoji="😮">😮</button>
       <span class="muted" style="font-size:.8rem;align-self:center">Tap an emoji, then tap a message to react.</span>
     </div>
+    <div class="reply-bar" id="replyBar" hidden>
+      <div class="grow" id="replyBarText"></div>
+      <button type="button" id="replyCancel" aria-label="Cancel reply">×</button>
+    </div>
     <div class="composer">
       <input id="chatInput" type="text" maxlength="1000" placeholder="Write a message to {{ street_label }} Street..." {% if not user.is_authenticated %}disabled{% endif %}>
       <button id="sendBtn" class="btn navy" type="button" {% if not user.is_authenticated %}disabled{% endif %}>Send</button>
@@ -139,6 +160,10 @@
   let lastId = messages.length ? messages[Math.max(0, messages.length-1)].id : 0;
   let selectedEmoji = null;
   let sending = false;
+  let replyTarget = null;
+  const replyBar = document.getElementById('replyBar');
+  const replyBarText = document.getElementById('replyBarText');
+  const replyCancel = document.getElementById('replyCancel');
   let onlineUsers = Array.isArray(initialOnline) ? initialOnline : [];
   let ws = null;
   let wsRetry = 0;
@@ -152,16 +177,56 @@
     const stick = nearBottom();
     log.innerHTML = messages.map(m => {
       const cls = 'msg-row' + (m.mine ? ' mine' : '') + (m.is_system ? ' system' : '');
-      const reacts = (m.reactions||[]).map(r => `<button class="react-btn ${r.mine?'mine':''}" data-react-id="${m.id}" data-emoji="${escapeHtml(r.emoji)}">${escapeHtml(r.emoji)} ${r.count}</button>`).join('');
+      const reacts = (m.reactions||[]).map(r =>
+        `<button class="react-btn ${r.mine?'mine':''}" data-react-id="${m.id}" data-emoji="${escapeHtml(r.emoji)}" title="${r.mine ? 'Tap to remove your reaction' : 'React with this emoji'}">${escapeHtml(r.emoji)} ${r.count}</button>`).join('');
+      const quote = m.reply_to
+        ? `<button type="button" class="quote" data-jump-id="${m.reply_to.id}" title="Show the message being replied to"><b>${escapeHtml(m.reply_to.sender_label)}</b>: ${escapeHtml(m.reply_to.text)}</button>`
+        : '';
+      const actions = (m.is_system || !myId) ? '' : `<div class="msg-actions">
+          <button type="button" data-reply-id="${m.id}">Reply</button>
+          ${m.mine ? `<button type="button" class="danger" data-delete-id="${m.id}">Delete</button>` : ''}
+        </div>`;
       return `<div class="${cls}" data-msg-id="${m.id}">
         <div class="meta">${escapeHtml(m.sender_label || 'Student')}</div>
         <div class="bubble">
+          ${quote}
           <div class="text">${escapeHtml(m.text)}</div>
           <div class="reactions">${reacts}</div>
+          ${actions}
         </div>
       </div>`;
     }).join('');
     if (stick) log.scrollTop = log.scrollHeight;
+  }
+
+  function setReply(msg){
+    replyTarget = msg;
+    if (!msg) {
+      replyBar.hidden = true;
+      replyBarText.textContent = '';
+      return;
+    }
+    replyBarText.innerHTML = `Replying to <b>${escapeHtml(msg.sender_label || 'Student')}</b>: ${escapeHtml((msg.text || '').slice(0, 90))}`;
+    replyBar.hidden = false;
+    if (input) input.focus();
+  }
+
+  function removeMessages(ids){
+    if (!ids || !ids.length) return;
+    const gone = new Set(ids);
+    messages = messages.filter(m => !gone.has(m.id));
+    if (replyTarget && gone.has(replyTarget.id)) setReply(null);
+    render();
+  }
+
+  function removeMessage(id){ removeMessages([id]); }
+
+  function jumpToMessage(id){
+    const row = log.querySelector(`[data-msg-id="${id}"]`);
+    if (!row) { showToast('That message is no longer here.'); return; }
+    row.scrollIntoView({behavior: 'smooth', block: 'center'});
+    row.classList.add('flash');
+    setTimeout(() => row.classList.remove('flash'), 1500);
   }
 
   function upsert(msg, mayNotify){
@@ -172,6 +237,7 @@
     render();
     if (mayNotify && isNew && msg.id > 0 && !msg.mine && msg.is_system && msg.talk_to) {
       showToast(`📣 ${msg.sender_label} wants to talk to ${msg.talk_to.name}`, msg.talk_to.position || '');
+      if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch(e) {} }
     }
   }
 
@@ -288,6 +354,7 @@
       try {
         const data = JSON.parse(ev.data);
         if (data.type === 'street_message' && data.message) upsert(data.message, true);
+        else if (data.type === 'street_message_deleted') removeMessage(data.id);
         else if (data.type === 'street_reaction') mergeReaction(data.message_id, data.reactions);
         else if (data.type === 'street_presence') renderPresence(data.online);
         else if (data.type === 'street_typing') markTyping(data.user_id, data.label, data.typing);
@@ -311,10 +378,12 @@
   setInterval(fetchPresence, 15000);
   setInterval(async function(){
     try {
-      const resp = await fetch(`/community/${street}/messages/?after=${lastId}`);
+      const ids = messages.map(m => m.id).join(',');
+      const resp = await fetch(`/community/${street}/messages/?after=${lastId}&ids=${encodeURIComponent(ids)}`);
       if (resp.ok) {
         const data = await resp.json();
         (data.messages||[]).forEach(m => upsert(m, true));
+        removeMessages(data.deleted_ids || []);
       }
     } catch(e) {}
   }, 3000);
@@ -327,14 +396,21 @@
     if (sendBtn) sendBtn.disabled = true;
     if (myId) wsSend({type:'typing', typing:false});
     const body = new URLSearchParams({text});
+    if (replyTarget) body.set('reply_to', replyTarget.id);
     try {
       const resp = await fetch(`/community/${street}/send/`, {method:'POST', headers:{'X-CSRFToken':csrf,'Content-Type':'application/x-www-form-urlencoded'}, body});
       if (resp.ok) {
         const data = await resp.json();
         if (data.message) upsert(data.message, false);
         input.value = '';
+        setReply(null);
       } else {
-        showToast('Message was not sent. Please try again.');
+        let reason = 'Message was not sent. Please try again.';
+        try {
+          const err = await resp.json();
+          if (err && err.error) reason = err.error;
+        } catch(_) {}
+        showToast(reason);
       }
     } catch(e) {
       showToast('You appear to be offline. Check your connection and try again.');
@@ -345,8 +421,12 @@
     }
   }
   if (sendBtn) sendBtn.addEventListener('click', send);
+  if (replyCancel) replyCancel.addEventListener('click', function(){ setReply(null); });
   if (input) {
-    input.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); send(); } });
+    input.addEventListener('keydown', e=>{
+      if (e.key === 'Escape') { setReply(null); return; }
+      if (e.key === 'Enter') { e.preventDefault(); send(); }
+    });
     let typingSent = 0;
     input.addEventListener('input', function(){
       const now = Date.now();
@@ -366,6 +446,41 @@
   });
 
   log.addEventListener('click', async function(e){
+    const delBtn = e.target.closest('[data-delete-id]');
+    if (delBtn) {
+      const id = parseInt(delBtn.dataset.deleteId, 10);
+      if (!confirm('Delete this message for everyone?')) return;
+      delBtn.disabled = true;
+      try {
+        const resp = await fetch(`/community/${street}/delete/${id}/`, {method:'POST', headers:{'X-CSRFToken':csrf}});
+        if (resp.ok) {
+          removeMessage(id);
+        } else {
+          let reason = 'Could not delete that message.';
+          try { const err = await resp.json(); if (err && err.error) reason = err.error; } catch(_) {}
+          showToast(reason);
+          delBtn.disabled = false;
+        }
+      } catch(err) {
+        showToast('You appear to be offline. Check your connection and try again.');
+        delBtn.disabled = false;
+      }
+      return;
+    }
+
+    const replyBtn = e.target.closest('[data-reply-id]');
+    if (replyBtn) {
+      const m = messages.find(x => x.id === parseInt(replyBtn.dataset.replyId, 10));
+      if (m) setReply(m);
+      return;
+    }
+
+    const jumpBtn = e.target.closest('[data-jump-id]');
+    if (jumpBtn) {
+      jumpToMessage(parseInt(jumpBtn.dataset.jumpId, 10));
+      return;
+    }
+
     const reactBtn = e.target.closest('[data-react-id]');
     const row = e.target.closest('[data-msg-id]');
     const msgId = reactBtn ? reactBtn.dataset.reactId : (row ? row.dataset.msgId : null);

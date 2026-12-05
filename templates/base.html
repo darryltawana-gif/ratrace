@@ -8,7 +8,11 @@
 <meta name="theme-color" content="#0b1f4b">
 <title>{% block title %}SRC Election Street{% endblock %}</title>
 <link rel="manifest" href="/manifest.json">
-<link rel="icon" href="/icon-192.png">
+<meta name="application-name" content="Election Street">
+<meta name="apple-mobile-web-app-title" content="Election Street">
+<link rel="icon" sizes="32x32" href="/icon-32.png?v=3">
+<link rel="icon" sizes="192x192" href="/icon-192.png?v=3">
+<link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png?v=3">
 <style>
  :root{color-scheme:light; --navy:#0b1f4b; --navy2:#16336f; --bg:#f5f7fb; --card:#ffffff; --border:#d9e2f2; --muted:#5a6a86;
    --red:#d90429; --red2:#ef233c; --blue:#2563eb; --green:#16a34a; --gold:#f4b400; --soft:#eef3ff;}
@@ -53,6 +57,9 @@
  .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#eef3ff;color:#1f3f7a;font-weight:800;font-size:.76rem}
  .footer{padding:26px 18px;text-align:center;color:var(--muted);font-size:.84rem}
  .notice{background:#fff8e7;border:1px solid #f2dea7;color:#7a5600;padding:12px 14px;border-radius:14px;font-weight:600}
+ .site-alert{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#0b1f4b;color:#fff;padding:14px 18px;border-radius:16px;box-shadow:0 18px 40px rgba(0,0,0,.28);font-weight:800;max-width:92vw;z-index:90;opacity:0;pointer-events:none;transition:all .25s;cursor:pointer}
+ .site-alert.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+ .site-alert small{display:block;font-weight:600;opacity:.85;margin-top:4px}
  .empty{padding:22px;border:2px dashed #d7e2f5;border-radius:16px;color:var(--muted);text-align:center;background:#fbfcff}
  .chip{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;background:#eef3ff;color:#20407a;font-size:.75rem;font-weight:800}
 </style>
@@ -110,6 +117,7 @@
 </div>
 
 <div class="footer">SRC Election Street (ELS) - a safe place for students to know candidates, talk, and be heard.</div>
+<div class="site-alert" id="siteAlert" role="status" aria-live="polite"></div>
 
 <script>
 (function(){
@@ -145,6 +153,58 @@
   if (banner && vapidPublicKey && 'Notification' in window && Notification.permission !== 'granted') {
     banner.style.display='block';
     document.getElementById('enablePushBtn').addEventListener('click', subscribePush);
+  }
+
+  // Site-wide alerts (for example "a student wants to talk to a candidate").
+  // They reach every open page, not just the street page, and vibrate the phone.
+  const isLoggedIn = {{ user.is_authenticated|yesno:"true,false" }};
+  const alertEl = document.getElementById('siteAlert');
+  let alertTimer = null;
+  function escapeAlertHtml(s){
+    return String(s || '').replace(/[&<>"']/g, function(m){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];
+    });
+  }
+  function showSiteAlert(d){
+    if (!alertEl || !d || !d.title) return;
+    alertEl.innerHTML = '<strong>' + escapeAlertHtml(d.title) + '</strong>' +
+      (d.body ? '<small>' + escapeAlertHtml(d.body) + '</small>' : '');
+    alertEl.classList.add('show');
+    if (alertTimer) clearTimeout(alertTimer);
+    alertTimer = setTimeout(function(){ alertEl.classList.remove('show'); }, 9000);
+    alertEl.onclick = function(){ if (d.url) window.location.href = d.url; };
+    if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch(e) {} }
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+      navigator.serviceWorker.ready.then(function(reg){
+        reg.showNotification(d.title, {
+          body: d.body || '', icon: '/icon-192.png?v=3', badge: '/icon-192.png?v=3',
+          data: {url: d.url || '/'}, tag: d.tag || 'els-alert',
+          renotify: true, vibrate: [200, 100, 200]
+        });
+      }).catch(function(){});
+    }
+  }
+  if (isLoggedIn) {
+    let lobbyWs = null, lobbyRetry = 0;
+    function connectLobby(){
+      try {
+        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+        lobbyWs = new WebSocket(proto + '://' + location.host + '/ws/lobby/');
+      } catch(e) { return; }
+      lobbyWs.onopen = function(){ lobbyRetry = 0; };
+      lobbyWs.onmessage = function(ev){
+        try {
+          const d = JSON.parse(ev.data);
+          if (d && d.type === 'community_alert') showSiteAlert(d);
+        } catch(e) {}
+      };
+      lobbyWs.onclose = function(){
+        const wait = Math.min(20000, 1000 * Math.pow(2, lobbyRetry++));
+        setTimeout(connectLobby, wait);
+      };
+      lobbyWs.onerror = function(){ try { lobbyWs.close(); } catch(e) {} };
+    }
+    connectLobby();
   }
 })();
 </script>

@@ -979,14 +979,23 @@ def street_candidates(street):
 
 def street_messages(street, limit=200):
     from .models import StreetMessage
-    return list(StreetMessage.objects.filter(street=street).select_related('sender', 'talk_to_candidate').order_by('-created')[:limit])[::-1]
+    return list(StreetMessage.objects.filter(street=street)
+                .select_related('sender', 'talk_to_candidate', 'reply_to')
+                .order_by('-created')[:limit])[::-1]
 
 
 def serialize_street_message(m, current_user=None):
-    from .models import StreetReaction
     reactions = {}
     for r in m.reactions.all():
         reactions.setdefault(r.emoji, []).append(r.user_id)
+    reply = None
+    if m.reply_to_id:
+        quoted = m.reply_to
+        reply = {
+            'id': quoted.id,
+            'sender_label': quoted.sender_label or 'Student',
+            'text': quoted.text[:160],
+        }
     return {
         'id': m.id,
         'street': m.street,
@@ -997,6 +1006,7 @@ def serialize_street_message(m, current_user=None):
         'mine': bool(current_user and m.sender_id == current_user.id),
         'talk_to': ({'id': m.talk_to_candidate_id, 'name': m.talk_to_candidate.display_name,
                      'position': m.talk_to_candidate.position} if m.talk_to_candidate_id else None),
+        'reply_to': reply,
         'reactions': [{'emoji': e, 'count': len(uids), 'mine': bool(current_user and current_user.id in uids)}
                       for e, uids in reactions.items()],
     }
@@ -1016,7 +1026,7 @@ def push_to_all(payload, ttl=3600, exclude_user_id=None):
 
 def push_talk_request(street, candidate, requester_label):
     payload = {
-        'title': '?? A student wants to talk!',
+        'title': '📣 A student wants to talk!',
         'body': f'{requester_label} wants to talk to {candidate.display_name} ({candidate.get_side_display()} - {candidate.position}) on {candidate.get_side_display()} Street.',
         'url': f'/community/{street}/',
         'tag': f'talk-{street}-{candidate.id}',

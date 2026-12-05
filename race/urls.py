@@ -11,6 +11,7 @@ urlpatterns = [
     path('community/', views.community, name='community'),
     path('community/<str:street>/', views.street_room, name='street_room'),
     path('community/<str:street>/send/', views.street_send, name='street_send'),
+    path('community/<str:street>/delete/<int:message_id>/', views.street_delete, name='street_delete'),
     path('community/<str:street>/messages/', views.street_messages_api, name='street_messages_api'),
     path('community/<str:street>/heartbeat/', views.street_heartbeat, name='street_heartbeat'),
     path('community/<str:street>/presence/', views.street_presence_api, name='street_presence_api'),

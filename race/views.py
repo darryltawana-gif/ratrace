@@ -205,10 +205,32 @@ def street_send(request, street):
         label = f"{cand.display_name} ({cand.position})"
     else:
         label = sp.fruit_name
-    msg = StreetMessage.objects.create(street=street, sender=request.user, sender_label=label, text=text)
+    reply = None
+    reply_id = request.POST.get('reply_to')
+    if reply_id:
+        try:
+            reply = StreetMessage.objects.filter(pk=int(reply_id), street=street).first()
+        except (TypeError, ValueError):
+            reply = None
+    msg = StreetMessage.objects.create(
+        street=street, sender=request.user, sender_label=label, text=text, reply_to=reply)
     payload = sv.serialize_street_message(msg, request.user)
     sv.broadcast(f'street_{street}', {'type': 'street_message', 'message': payload})
     return JsonResponse({'ok': True, 'message': payload})
+
+
+@login_required
+@require_POST
+def street_delete(request, street, message_id):
+    if street not in ('zinasu', 'zicosu'):
+        return JsonResponse({'error': 'bad street'}, status=404)
+    msg = get_object_or_404(StreetMessage, pk=message_id, street=street)
+    if msg.sender_id != request.user.id:
+        return JsonResponse({'error': 'You can only delete your own messages.'}, status=403)
+    msg_id = msg.id
+    msg.delete()
+    sv.broadcast(f'street_{street}', {'type': 'street_message_deleted', 'id': msg_id})
+    return JsonResponse({'ok': True, 'id': msg_id})
 
 
 @login_required
@@ -216,7 +238,9 @@ def street_messages_api(request, street):
     if street not in ('zinasu', 'zicosu'):
         return JsonResponse({'error': 'bad street'}, status=404)
     after = request.GET.get('after')
-    qs = StreetMessage.objects.filter(street=street).select_related('sender', 'talk_to_candidate').order_by('created', 'id')
+    qs = (StreetMessage.objects.filter(street=street)
+          .select_related('sender', 'talk_to_candidate', 'reply_to')
+          .order_by('created', 'id'))
     if after:
         try:
             qs = qs.filter(id__gt=int(after))
@@ -227,7 +251,21 @@ def street_messages_api(request, street):
     data = []
     for m in msgs:
         data.append(sv.serialize_street_message(m, request.user))
-    return JsonResponse({'messages': data})
+    # Clients ask us which message ids they still hold. Anything missing was
+    # deleted by its author, so connected pages can drop it even if they missed
+    # the websocket event.
+    deleted_ids = []
+    ids_param = request.GET.get('ids')
+    if ids_param:
+        try:
+            known = [int(x) for x in ids_param.split(',') if x.strip()][:300]
+        except ValueError:
+            known = []
+        if known:
+            still_there = set(StreetMessage.objects.filter(street=street, id__in=known)
+                              .values_list('id', flat=True))
+            deleted_ids = [i for i in known if i not in still_there]
+    return JsonResponse({'messages': data, 'deleted_ids': deleted_ids})
 
 
 @login_required
@@ -272,6 +310,16 @@ def street_talk(request, street, candidate_id):
         text=text, is_system=True, talk_to_candidate=cand)
     payload = sv.serialize_street_message(msg, request.user)
     sv.broadcast(f'street_{street}', {'type': 'street_message', 'message': payload})
+    # Wake up every open page on the platform (not just this street) so nobody
+    # misses the request, and vibrate their phone where the browser allows it.
+    sv.broadcast('lobby', {
+        'type': 'community_alert',
+        'title': f'📣 {label} wants to talk to {cand.display_name}',
+        'body': (f'{cand.display_name} ({cand.position}) is now the person to talk to '
+                 f'in {"ZINASU" if street == "zinasu" else "ZICOSU"} Street.'),
+        'url': f'/community/{street}/',
+        'tag': f'talk-{street}-{cand.id}',
+    })
     # push notification to everyone signed in
     sv.push_talk_request(street, cand, label)
     return JsonResponse({'ok': True, 'message': payload})
@@ -327,20 +375,23 @@ def push_test(request):
     return JsonResponse({"ok": False, "sent": 0, "reason": "no subscription"})
 
 
-@cache_control(max_age=86400)
+@cache_control(max_age=0, must_revalidate=True)
 def manifest(request):
+    # The ?v= on the icon URLs lets phones pick up the new ELS artwork instead
+    # of the old Rat Race "R" icon they may have cached from an earlier install.
     return JsonResponse({
-        "name": "SRC Election Street",
-        "short_name": "ELS",
+        "id": "/",
+        "name": "Election Street",
+        "short_name": "Election Street",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
         "background_color": "#f5f7fb",
         "theme_color": "#0b1f4b",
-        "description": "SRC Election Street - meet candidates, talk to them, and share your voice.",
+        "description": "Election Street - meet candidates, talk to them, and share your voice.",
         "icons": [
-            {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-            {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+            {"src": "/icon-192.png?v=3", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+            {"src": "/icon-512.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
         ],
     })
 
@@ -358,7 +409,7 @@ self.addEventListener('push', function (e) {
   var body = d.body || 'You have a new update.';
   var url = d.url || '/';
   var opts = {
-    body: body, icon: '/icon-192.png', badge: '/icon-192.png',
+    body: body, icon: '/icon-192.png?v=3', badge: '/icon-192.png?v=3',
     data: {url: url}, tag: d.tag || 'els',
     renotify: true, requireInteraction: !!d.sticky,
     vibrate: [200, 100, 200]
@@ -382,7 +433,7 @@ self.addEventListener('notificationclick', function (e) {
 
 @cache_control(max_age=86400)
 def icon_png(request, size):
-    if size not in (192, 512):
+    if size not in (32, 180, 192, 512):
         raise Http404()
     try:
         from PIL import Image, ImageDraw, ImageFont
@@ -391,16 +442,36 @@ def icon_png(request, size):
     img = Image.new("RGBA", (size, size), (11, 31, 75, 255))
     draw = ImageDraw.Draw(img)
     margin = size // 8
-    draw.rounded_rectangle([margin, margin, size - margin, size - margin], radius=size // 6, outline=(255, 255, 255, 255), width=max(2, size // 40))
+    draw.rounded_rectangle([margin, margin, size - margin, size - margin],
+                           radius=size // 6, outline=(255, 255, 255, 255),
+                           width=max(2, size // 40))
     text = "ELS"
-    font_size = size // 3
-    try:
-        font = ImageFont.truetype("DejaVuSans-Bold.ttf", font_size)
-    except Exception:
-        font = ImageFont.load_default()
+    font_size = int(size * 0.34)
+    font = None
+    # DejaVu is normally present on the Render/Linux image; Arial and the
+    # bundled Pillow font are fallbacks so the icon never renders blank.
+    for path in (
+        "DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "arialbd.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
+    ):
+        try:
+            font = ImageFont.truetype(path, font_size)
+            break
+        except Exception:
+            continue
+    if font is None:
+        try:
+            font = ImageFont.load_default(font_size)
+        except TypeError:      # very old Pillow
+            font = ImageFont.load_default()
     bbox = draw.textbbox((0, 0), text, font=font)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    draw.text(((size - tw) / 2, (size - th) / 2 - size // 20), text, fill=(255, 255, 255, 255), font=font)
+    draw.text(((size - tw) / 2 - bbox[0], (size - th) / 2 - bbox[1]),
+              text, fill=(255, 255, 255, 255), font=font)
     from io import BytesIO
     buf = BytesIO()
     img.save(buf, format="PNG")
