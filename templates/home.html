@@ -16,11 +16,15 @@
  .side-card.zicosu{border-top:6px solid #d90429;background:linear-gradient(180deg,#fff8f9,#ffffff)}
  .side-card h2{margin:0 0 6px;font-size:2rem}
  .side-card .sub{color:var(--muted);margin:0 0 16px}
- .candidate-mini{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed #e1e8f5}
- .candidate-mini:last-child{border-bottom:0}
- .candidate-mini img,.candidate-mini .ph{width:52px;height:52px;border-radius:14px;object-fit:cover;background:#eaf0ff;display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--navy);flex:none}
- .candidate-mini .meta b{display:block}
- .candidate-mini .meta span{font-size:.82rem;color:var(--muted)}
+ .cand-preview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:14px}
+ .cand-preview{display:block;text-decoration:none;color:inherit;background:#fff;border:1px solid #dfe7f5;border-radius:16px;overflow:hidden;box-shadow:0 4px 12px rgba(11,31,75,.05)}
+ .cand-preview:hover{transform:translateY(-2px)}
+ .cand-preview img,.cand-preview .ph{width:100%;aspect-ratio:1/1.05;object-fit:cover;background:#eaf0ff;display:block}
+ .cand-preview .ph{display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:900;color:var(--navy)}
+ .cand-preview .meta{padding:10px}
+ .cand-preview .meta b{display:block;font-size:.9rem;color:#12203a;line-height:1.2}
+ .cand-preview .meta span{display:block;font-size:.76rem;color:var(--muted);margin-top:3px}
+ .side-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
  .big-action{display:block;text-align:center;padding:22px 24px;border-radius:22px;text-decoration:none;font-weight:900;font-size:1.25rem;color:#fff;background:linear-gradient(120deg,#0b1f4b,#2563eb 55%,#d90429);box-shadow:0 16px 34px rgba(11,31,75,.2);margin:22px 0}
  .big-action:hover{transform:translateY(-2px)}
  .big-action small{display:block;font-size:.9rem;font-weight:700;opacity:.92;margin-top:6px}
@@ -50,20 +54,27 @@
     <h2>ZINASU</h2>
     <p class="sub">Candidates on the ZINASU side. Students can meet you here and talk to you.</p>
     <a class="btn blue" href="{% url 'candidate_setup' %}?side=zinasu">Candidates set your profile and your position and put your picture and write what you want to give to the students</a>
+    <div class="side-actions">
+      <a class="btn small light" href="{% url 'candidate_directory' 'zinasu' %}">View ZINASU candidate directory</a>
+    </div>
 
     <div style="margin-top:18px">
       <div style="font-weight:900;margin-bottom:8px;color:#16336f">ZINASU Candidates</div>
-      {% for c in zinasu %}
-        <a class="candidate-mini" href="{% url 'candidate_public' c.id %}" style="text-decoration:none;color:inherit">
-          {% if c.photo %}<img src="{{ c.photo.url }}" alt="{{ c.display_name }}">{% else %}<div class="ph">{{ c.display_name|slice:":1"|upper }}</div>{% endif %}
-          <div class="meta">
-            <b>{{ c.display_name }}</b>
-            <span>{{ c.position }}</span>
-          </div>
-        </a>
-      {% empty %}
+      {% if zinasu %}
+        <div class="cand-preview-grid">
+          {% for c in zinasu %}
+            <a class="cand-preview" href="{% url 'candidate_public' c.id %}">
+              {% if c.photo %}<img src="{{ c.photo.url }}" alt="{{ c.display_name }}">{% else %}<div class="ph">{{ c.display_name|slice:":1"|upper }}</div>{% endif %}
+              <div class="meta">
+                <b>{{ c.display_name }}</b>
+                <span>{{ c.position }}</span>
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
         <div class="empty">No ZINASU candidates have set up their profile yet.</div>
-      {% endfor %}
+      {% endif %}
     </div>
   </div>
 
@@ -72,20 +83,27 @@
     <h2>ZICOSU</h2>
     <p class="sub">Candidates on the ZICOSU side. Students can meet you here and talk to you.</p>
     <a class="btn" href="{% url 'candidate_setup' %}?side=zicosu">Candidates set your profile and your position and put your picture and write what you want to give to the students</a>
+    <div class="side-actions">
+      <a class="btn small light" href="{% url 'candidate_directory' 'zicosu' %}">View ZICOSU candidate directory</a>
+    </div>
 
     <div style="margin-top:18px">
       <div style="font-weight:900;margin-bottom:8px;color:#7b1020">ZICOSU Candidates</div>
-      {% for c in zicosu %}
-        <a class="candidate-mini" href="{% url 'candidate_public' c.id %}" style="text-decoration:none;color:inherit">
-          {% if c.photo %}<img src="{{ c.photo.url }}" alt="{{ c.display_name }}">{% else %}<div class="ph">{{ c.display_name|slice:":1"|upper }}</div>{% endif %}
-          <div class="meta">
-            <b>{{ c.display_name }}</b>
-            <span>{{ c.position }}</span>
-          </div>
-        </a>
-      {% empty %}
+      {% if zicosu %}
+        <div class="cand-preview-grid">
+          {% for c in zicosu %}
+            <a class="cand-preview" href="{% url 'candidate_public' c.id %}">
+              {% if c.photo %}<img src="{{ c.photo.url }}" alt="{{ c.display_name }}">{% else %}<div class="ph">{{ c.display_name|slice:":1"|upper }}</div>{% endif %}
+              <div class="meta">
+                <b>{{ c.display_name }}</b>
+                <span>{{ c.position }}</span>
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
         <div class="empty">No ZICOSU candidates have set up their profile yet.</div>
-      {% endfor %}
+      {% endif %}
     </div>
   </div>
 </div>
@@ -96,7 +114,7 @@
   <p class="muted" style="margin-top:0;max-width:760px">This is where fellow students sign up. Each student receives an avatar and is given a fruit name automatically that they will use in the platform to remain anonymous.</p>
   {% if user.is_authenticated %}
     <div class="anon-badge">
-      <span class="fruit">🍊</span>
+      <span class="fruit">??</span>
       <span>You are signed in as <span style="color:var(--navy)">{{ my_student.fruit_name }}</span><br><span class="muted" style="font-weight:600;font-size:.82rem">Your fruit name keeps you anonymous.</span></span>
     </div>
   {% else %}

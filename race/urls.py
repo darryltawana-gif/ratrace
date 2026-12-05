@@ -7,6 +7,7 @@ urlpatterns = [
     path('candidate/setup/', views.candidate_setup, name='candidate_setup'),
     path('candidate/<int:candidate_id>/', views.candidate_public, name='candidate_public'),
     path('candidate/delete/', views.candidate_delete, name='candidate_delete'),
+    path('candidates/<str:side>/', views.candidate_directory, name='candidate_directory'),
     path('community/', views.community, name='community'),
     path('community/<str:street>/', views.street_room, name='street_room'),
     path('community/<str:street>/send/', views.street_send, name='street_send'),

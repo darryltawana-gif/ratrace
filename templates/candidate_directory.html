@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+ .dir-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+ .cand-card{background:#fff;border:1px solid var(--border);border-radius:22px;overflow:hidden;box-shadow:0 8px 24px rgba(16,36,76,.06);text-decoration:none;color:inherit;display:flex;flex-direction:column}
+ .cand-card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(16,36,76,.12)}
+ .cand-photo{width:100%;aspect-ratio:4/4.6;object-fit:cover;background:#eaf0ff;display:block}
+ .cand-photo.ph{display:flex;align-items:center;justify-content:center;font-size:3rem;font-weight:900;color:var(--navy);min-height:260px}
+ .cand-body{padding:16px}
+ .cand-body .side{display:inline-flex;padding:5px 10px;border-radius:999px;font-size:.72rem;font-weight:900;letter-spacing:.04em;margin-bottom:8px}
+ .cand-body .side.zinasu{background:#eaf1ff;color:#1d4ed8}
+ .cand-body .side.zicosu{background:#ffeef1;color:#c00323}
+ .cand-body h3{margin:0 0 4px;font-size:1.2rem;color:#12203a}
+ .cand-body p{margin:0;color:var(--muted);font-weight:700;font-size:.9rem}
+ .dir-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:18px}
+</style>
+
+<div class="hero" style="margin-bottom:20px">
+  <span class="eyebrow">Candidate Directory</span>
+  <h1 style="margin:8px 0 10px;font-size:clamp(1.8rem,4vw,3rem)">{{ side_label }} Candidates</h1>
+  <p style="max-width:760px;color:#dbe7ff;margin:0">Meet the {{ side_label }} candidates. View their pictures, campaign positions, and what they want to give students.</p>
+</div>
+
+<div class="dir-head">
+  <div>
+    <a class="btn small light" href="{% url 'home' %}">← Home</a>
+    <a class="btn small {% if side == 'zinasu' %}blue{% else %}light{% endif %}" href="{% url 'candidate_directory' 'zinasu' %}">ZINASU Directory</a>
+    <a class="btn small {% if side == 'zicosu' %}navy{% else %}light{% endif %}" href="{% url 'candidate_directory' 'zicosu' %}" {% if side == 'zicosu' %}style="background:#d90429"{% endif %}>ZICOSU Directory</a>
+  </div>
+  <span class="chip">{{ candidates|length }} candidate{{ candidates|length|pluralize }}</span>
+</div>
+
+{% if candidates %}
+<div class="dir-grid">
+  {% for c in candidates %}
+  <a class="cand-card" href="{% url 'candidate_public' c.id %}">
+    {% if c.photo %}
+      <img class="cand-photo" src="{{ c.photo.url }}" alt="{{ c.display_name }}">
+    {% else %}
+      <div class="cand-photo ph">{{ c.display_name|slice:":1"|upper }}</div>
+    {% endif %}
+    <div class="cand-body">
+      <span class="side {{ side }}">{{ side_label }}</span>
+      <h3>{{ c.display_name }}</h3>
+      <p>{{ c.position }}</p>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty">No {{ side_label }} candidates have set up their profile yet.</div>
+{% endif %}
+{% endblock %}

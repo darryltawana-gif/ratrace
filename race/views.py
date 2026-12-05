@@ -112,6 +112,22 @@ def candidate_public(request, candidate_id):
     return render(request, 'candidate_public.html', {'cand': cand, 'mine': mine})
 
 
+def candidate_directory(request, side):
+    if side not in ('zinasu', 'zicosu'):
+        raise Http404()
+    candidates = CandidateProfile.objects.filter(side=side, active=True).order_by('position', 'display_name')
+    side_label = 'ZINASU' if side == 'zinasu' else 'ZICOSU'
+    other_side = 'zicosu' if side == 'zinasu' else 'zinasu'
+    other_label = 'ZICOSU' if side == 'zinasu' else 'ZINASU'
+    return render(request, 'candidate_directory.html', {
+        'side': side,
+        'side_label': side_label,
+        'other_side': other_side,
+        'other_label': other_label,
+        'candidates': candidates,
+    })
+
+
 @login_required
 @require_POST
 def candidate_delete(request):
