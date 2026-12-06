@@ -135,19 +135,23 @@
   }
   async function subscribePush(){
     const status = document.getElementById('pushStatus');
-    if (!vapidPublicKey) { status.textContent = 'Notifications are not configured on this server yet.'; return; }
+    const setStatus = (t) => { if (status) status.textContent = t; };
+    if (!vapidPublicKey) { setStatus('Notifications are not configured on this server yet.'); return false; }
+    if (!('Notification' in window)) { setStatus('This browser does not support notifications.'); return false; }
     const reg = await registerSw();
-    if (!reg) { status.textContent = 'Service worker not available.'; return; }
+    if (!reg) { setStatus('Service worker not available.'); return false; }
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { status.textContent = 'Permission was not granted.'; return; }
+    if (perm !== 'granted') { setStatus('Permission was not granted.'); return false; }
     const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:urlBase64ToUint8Array(vapidPublicKey)});
     const resp = await fetch('/push/subscribe/', {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')}, body: JSON.stringify(sub)});
-    status.textContent = resp.ok ? 'Alerts are on.' : 'Could not save subscription.';
-    if (resp.ok) document.getElementById('push-banner').style.display='none';
+    setStatus(resp.ok ? 'Alerts are on.' : 'Could not save subscription.');
+    if (resp.ok) { const pb = document.getElementById('push-banner'); if (pb) pb.style.display='none'; }
+    return resp.ok;
   }
   function getCookie(name){ let v=null; if(document.cookie) document.cookie.split(';').forEach(c=>{c=c.trim(); if(c.startsWith(name+'=')) v=decodeURIComponent(c.slice(name.length+1));}); return v; }
   window.elsGetCookie = getCookie;
   window.elsVapid = vapidPublicKey;
+  window.elsSubscribePush = subscribePush;
   registerSw();
   const banner = document.getElementById('push-banner');
   if (banner && vapidPublicKey && 'Notification' in window && Notification.permission !== 'granted') {

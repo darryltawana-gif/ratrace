@@ -32,6 +32,19 @@
  .student-box{background:linear-gradient(180deg,#ffffff,#f7fbff);border:1px solid var(--border);border-radius:22px;padding:22px}
  .anon-badge{display:inline-flex;align-items:center;gap:10px;background:#fff;border:1px solid #dbe6fb;border-radius:16px;padding:12px 16px;font-weight:800}
  .anon-badge .fruit{width:44px;height:44px;border-radius:14px;background:#fff4c7;display:flex;align-items:center;justify-content:center;font-size:1.3rem}
+ .install-card{margin:22px 0;border:1px solid #cfe0ff;border-radius:24px;padding:22px;background:linear-gradient(135deg,#eef5ff,#ffffff 60%,#fff6e2);box-shadow:0 12px 30px rgba(11,31,75,.08)}
+ .install-head{display:flex;gap:14px;align-items:flex-start}
+ .install-badge{flex:none;width:52px;height:52px;border-radius:16px;background:#0b1f4b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.5rem;box-shadow:0 8px 18px rgba(11,31,75,.25)}
+ .install-head h2{margin:0 0 4px;font-size:1.35rem}
+ .install-head p{margin:0;color:var(--muted);max-width:780px}
+ .install-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:16px}
+ .install-step{background:#fff;border:1px solid #dbe6fb;border-radius:16px;padding:14px 16px}
+ .install-step b{display:block;color:#16336f;margin-bottom:6px;font-size:.95rem}
+ .install-step ol{margin:0;padding-left:18px;color:#33456b;font-size:.9rem;line-height:1.55}
+ .install-step li{margin:3px 0}
+ .install-note{margin-top:14px;background:#fff;border:1px dashed #c9d9f5;border-radius:14px;padding:12px 14px;color:#33456b;font-size:.9rem;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+ .install-note .grow{flex:1;min-width:220px}
+ .install-on{color:#166534;font-weight:800}
 </style>
 
 <section class="hero home-hero">
@@ -42,6 +55,64 @@
   <h1>SRC Election Street</h1>
   <p>This is where students get to know the SRC candidates and have a chance to talk to them and hear them. The students can also put reviews on your candidates based on what they like.</p>
 </section>
+
+<div class="install-card" id="installCard">
+  <div class="install-head">
+    <div class="install-badge" aria-hidden="true">📲</div>
+    <div>
+      <h2>Install the app &amp; turn on notifications</h2>
+      <p>
+        Install <b>Election Street</b> on your phone and allow notifications so you never miss when a
+        student wants to talk to a candidate, or when the community has an important announcement.
+      </p>
+    </div>
+  </div>
+
+  <div class="install-grid">
+    <div class="install-step">
+      <b>Android — Chrome</b>
+      <ol>
+        <li>Open this website in <b>Chrome</b>.</li>
+        <li>Tap the <b>three dots (⋮)</b> in the top-right corner.</li>
+        <li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
+        <li>Tap <b>Install</b> to confirm.</li>
+      </ol>
+    </div>
+    <div class="install-step">
+      <b>iPhone / iPad — Safari</b>
+      <ol>
+        <li>Open this website in <b>Safari</b>.</li>
+        <li>Tap the <b>Share</b> button (the square with an arrow) at the top or bottom.</li>
+        <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+        <li>Tap <b>Add</b> to confirm.</li>
+      </ol>
+    </div>
+    <div class="install-step">
+      <b>iPhone — Chrome</b>
+      <ol>
+        <li>Open this website in <b>Chrome</b>.</li>
+        <li>Tap the <b>Share</b> button at the top.</li>
+        <li>Tap <b>Add to Home Screen</b>.</li>
+        <li>Tap <b>Add</b> to confirm.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="install-note">
+    <div class="grow">
+      <b>Turn on notifications:</b> when the app asks for permission, tap <b>Allow</b>.
+      If you missed the prompt, open your phone <b>Settings → Notifications → Election Street</b> and turn them on.
+      {% if not user.is_authenticated %}
+        <br><span class="muted">Log in first so notifications can be sent to your account.</span>
+      {% endif %}
+      <div id="installInstalled" class="install-on" hidden>App installed — you are all set. 🎉</div>
+    </div>
+    {% if user.is_authenticated %}
+      <button type="button" class="btn small navy" id="homeEnablePush">Turn on notifications</button>
+      <span class="muted" id="homePushStatus"></span>
+    {% endif %}
+  </div>
+</div>
 
 <div class="logos-row">
   <img class="side-logo left" src="{% static 'race/img2.jpg' %}" alt="ZINASU logo">
@@ -130,4 +201,51 @@
 
 <a class="voice-btn" href="{% url 'student_voice' %}">The Student Voice</a>
 <p class="muted" style="text-align:center;margin-top:10px">Share what you like about your candidates and what you want them to improve.</p>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  const btn = document.getElementById('homeEnablePush');
+  const status = document.getElementById('homePushStatus');
+  const installedMsg = document.getElementById('installInstalled');
+
+  // If the page is already running as an installed app, say so instead of
+  // asking the user to install it again.
+  const installed = window.matchMedia('(display-mode: standalone)').matches ||
+                    window.navigator.standalone === true;
+  if (installed && installedMsg) installedMsg.hidden = false;
+
+  function refresh(){
+    if (!('Notification' in window)) {
+      if (btn) btn.style.display = 'none';
+      if (status) status.textContent = 'This browser does not support notifications.';
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      if (btn) btn.style.display = 'none';
+      if (status) status.textContent = '✓ Notifications are on';
+    }
+  }
+  refresh();
+
+  if (btn) {
+    btn.addEventListener('click', async function(){
+      if (!window.elsSubscribePush) {
+        if (status) status.textContent = 'Please refresh the page and try again.';
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const ok = await window.elsSubscribePush();
+        if (status && ok) status.textContent = '✓ Notifications are on';
+      } catch(e) {
+        if (status) status.textContent = 'Could not turn on notifications. Please try again.';
+      }
+      btn.disabled = false;
+      refresh();
+    });
+  }
+})();
+</script>
 {% endblock %}
