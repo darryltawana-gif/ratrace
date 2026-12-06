@@ -18,6 +18,7 @@ urlpatterns = [
     path('community/<str:street>/react/', views.street_react, name='street_react'),
     path('community/<str:street>/talk/<int:candidate_id>/', views.street_talk, name='street_talk'),
     path('voice/', views.student_voice, name='student_voice'),
+    path('voice/delete/<int:voice_id>/', views.student_voice_delete, name='student_voice_delete'),
     path('push/subscribe/', views.push_subscribe, name='push_subscribe'),
     path('push/test/', views.push_test, name='push_test'),
     path('icon-<int:size>.png', views.icon_png, name='icon'),

@@ -326,19 +326,46 @@ def street_talk(request, street, candidate_id):
 
 
 def student_voice(request):
-    form = StudentVoiceForm(request.POST or None)
-    if request.user.is_authenticated:
-        sp = sv.ensure_student_profile(request.user)
-        form.fields['student_name'].initial = sp.fruit_name
-    if request.method == 'POST' and form.is_valid():
-        voice = form.save(commit=False)
-        if not voice.student_name and request.user.is_authenticated:
-            voice.student_name = sv.ensure_student_profile(request.user).fruit_name
-        voice.save()
-        messages.success(request, 'Thank you! Your voice has been heard.')
+    # Only students may post a voice. A candidate can read the page but not
+    # submit, so the student voice stays a students-only space.
+    my_candidate = sv.candidate_for(request.user) if request.user.is_authenticated else None
+    is_candidate = my_candidate is not None
+    form = None
+    if not is_candidate:
+        form = StudentVoiceForm(request.POST or None)
+        if request.user.is_authenticated:
+            sp = sv.ensure_student_profile(request.user)
+            form.fields['student_name'].initial = sp.fruit_name
+    if request.method == 'POST':
+        if is_candidate:
+            messages.error(request, 'Only students can post a voice. Candidates can read what students are saying.')
+            return redirect('student_voice')
+        if form is not None and form.is_valid():
+            voice = form.save(commit=False)
+            if request.user.is_authenticated:
+                voice.user = request.user
+                if not voice.student_name:
+                    voice.student_name = sv.ensure_student_profile(request.user).fruit_name
+            voice.save()
+            messages.success(request, 'Thank you! Your voice has been heard.')
+            return redirect('student_voice')
+    voices = StudentVoice.objects.select_related('user').all()[:100]
+    return render(request, 'student_voice.html', {
+        'form': form, 'voices': voices,
+        'is_candidate': is_candidate, 'my_candidate': my_candidate,
+    })
+
+
+@login_required
+@require_POST
+def student_voice_delete(request, voice_id):
+    voice = get_object_or_404(StudentVoice, pk=voice_id)
+    if voice.user_id != request.user.id:
+        messages.error(request, 'You can only delete your own voice.')
         return redirect('student_voice')
-    voices = StudentVoice.objects.all()[:100]
-    return render(request, 'student_voice.html', {'form': form, 'voices': voices})
+    voice.delete()
+    messages.success(request, 'Your voice was deleted.')
+    return redirect('student_voice')
 
 
 # ------------------------------ Push / PWA ------------------------------

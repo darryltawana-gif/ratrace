@@ -633,6 +633,8 @@ class StreetPresence(models.Model):
 
 class StudentVoice(models.Model):
     """A student's live comment/voice about candidates."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                             on_delete=models.SET_NULL, related_name="voices")
     student_name = models.CharField(max_length=80, blank=True, default="")
     candidate_name = models.CharField(max_length=120, blank=True, default="")
     side = models.CharField(max_length=10, choices=STREET_CHOICES, blank=True, default="")
