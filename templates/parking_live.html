@@ -20,8 +20,8 @@
  .status-box .big{font-weight:900;color:var(--navy)}
  .gps-controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
  .hint{font-size:.8rem;color:var(--muted);margin-top:8px}
- .car-icon{font-size:22px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
- .me-icon{font-size:20px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+ .car-icon{font-size:14px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+ .me-icon{font-size:14px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
  .spot-label{background:transparent;border:0;box-shadow:none;font-size:9px;font-weight:800;color:#123;}
  .leaflet-tooltip.spot-tip{background:rgba(255,255,255,.92);border:1px solid #cfd9ea;border-radius:8px;padding:2px 5px;font-size:10px;font-weight:800;color:#16336f;box-shadow:none}
  .admin-note{background:#fff8e7;border:1px solid #f2dea7;color:#7a5600;padding:10px 12px;border-radius:12px;font-weight:700;font-size:.82rem;margin-bottom:12px}
@@ -181,7 +181,7 @@
     driverLayerGroup.clearLayers();
     (list||[]).forEach(d => {
       if (mySessionKey && d.session_key === mySessionKey) return;
-      const icon = L.divIcon({className:'', html:'<div class="car-icon">🚗</div>', iconSize:[24,24], iconAnchor:[12,12]});
+      const icon = L.divIcon({className:'', html:'<div class="car-icon">🚗</div>', iconSize:[16,16], iconAnchor:[8,8]});
       const m = L.marker([d.lat, d.lng], {icon}).addTo(driverLayerGroup);
       m.bindTooltip(esc(d.label || 'Driver') + ' (in car)', {direction:'top'});
     });
@@ -233,7 +233,7 @@
 
   function setMyLocation(lat, lng){
     if (!myMarker) {
-      const icon = L.divIcon({className:'', html:'<div class="me-icon">📍</div>', iconSize:[24,24], iconAnchor:[12,24]});
+      const icon = L.divIcon({className:'', html:'<div class="me-icon">📍</div>', iconSize:[16,16], iconAnchor:[8,16]});
       myMarker = L.marker([lat,lng], {icon}).addTo(map).bindTooltip('You (in car)', {direction:'top'});
     } else {
       myMarker.setLatLng([lat,lng]);
@@ -334,7 +334,7 @@
     let i = 0;
     document.getElementById('btnDemoCar').textContent = 'Stop demo car';
     document.getElementById('gpsStatus').textContent = 'Demo car moving (test only).';
-    const icon = L.divIcon({className:'', html:'<div class="car-icon">🚗</div>', iconSize:[24,24], iconAnchor:[12,12]});
+    const icon = L.divIcon({className:'', html:'<div class="car-icon">🚗</div>', iconSize:[16,16], iconAnchor:[8,8]});
     demoMarker = L.marker(path[0], {icon}).addTo(map).bindTooltip('Demo car (test)', {direction:'top'});
     const step = async () => {
       const p = path[i % path.length];
