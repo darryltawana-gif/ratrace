@@ -134,10 +134,10 @@
       const corners = row.corners.map(c => [c[0], c[1]]);
       const poly = L.polygon(corners, {color:'#1e3a8a', weight:2, fillColor:'#93c5fd', fillOpacity:0.18, dashArray:'6 4'}).addTo(spotLayerGroup);
       rowLayers.push(poly);
-      // row label (number/name + free count) - small so it doesn't block cars
-      const labelPos = corners[0]; // near row corner
+      // row label inside row: name at top, free at bottom (small, non-blocking)
+      const center = poly.getBounds().getCenter();
       const freeColor = row.free > 0 ? '#15803d' : '#dc2626';
-      L.marker(labelPos, {icon: L.divIcon({className:'', html:`<div style="background:rgba(255,255,255,.92);color:#0b1f4b;font-weight:800;font-size:10px;padding:2px 6px;border-radius:8px;border:1px solid #c7d6ef;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.18);line-height:1.2">${esc(row.name)} <span style="color:${freeColor};font-weight:900">${row.free} free</span></div>`, iconSize:[72,18], iconAnchor:[0,0]})}).addTo(spotLayerGroup);
+      L.marker(center, {icon: L.divIcon({className:'', html:`<div style="background:rgba(255,255,255,.88);color:#0b1f4b;font-weight:800;font-size:10px;padding:3px 6px;border-radius:8px;border:1px solid #c7d6ef;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.15);line-height:1.25;text-align:center;pointer-events:none">${esc(row.name)}<div style="color:${freeColor};font-weight:900;font-size:10px">${row.free} free</div></div>`, iconSize:[58,30], iconAnchor:[29,15]})}).addTo(spotLayerGroup);
 
       // (spot boxes removed per request; show row name + free count only)
     });
