@@ -135,15 +135,16 @@
       const corners = row.corners.map(c => [c[0], c[1]]);
       const poly = L.polygon(corners, {color:'#1e3a8a', weight:2, fill:false, dashArray:'6 4'}).addTo(spotLayerGroup);
       rowLayers.push(poly);
-      // row label (number/name)
+      // row label (number/name + free count)
       const center = poly.getBounds().getCenter();
-      L.marker(center, {icon: L.divIcon({className:'', html:`<div style="background:#0b1f4b;color:#fff;font-weight:900;font-size:11px;padding:3px 8px;border-radius:999px;border:2px solid #fff;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)">${esc(row.name)}</div>`, iconSize:[60,24], iconAnchor:[30,12]})}).addTo(spotLayerGroup);
+      const freeColor = row.free > 0 ? '#16a34a' : '#dc2626';
+      L.marker(center, {icon: L.divIcon({className:'', html:`<div style="background:#0b1f4b;color:#fff;font-weight:900;font-size:11px;padding:4px 8px;border-radius:999px;border:2px solid #fff;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);text-align:center">${esc(row.name)}<br><span style="color:${freeColor};background:#fff;padding:1px 6px;border-radius:999px;font-size:10px">${row.free} free</span></div>`, iconSize:[74,40], iconAnchor:[37,20]})}).addTo(spotLayerGroup);
 
       // road/walkway band between upper and lower long sides (touches both short ends)
       const nw=corners[0], sw=corners[1], se=corners[2], ne=corners[3];
       function lerp(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; }
-      const roadTopW = lerp(nw,sw,0.33), roadTopE = lerp(ne,se,0.33);
-      const roadBotW = lerp(nw,sw,0.67), roadBotE = lerp(ne,se,0.67);
+      const roadTopW = lerp(nw,sw,0.30), roadTopE = lerp(ne,se,0.30);
+      const roadBotW = lerp(nw,sw,0.70), roadBotE = lerp(ne,se,0.70);
       L.polygon([roadTopW, roadTopE, roadBotE, roadBotW], {color:'#b8c5d8', weight:1, fillColor:'#dbe3ee', fillOpacity:0.55}).addTo(spotLayerGroup);
 
       (row.spots||[]).forEach(spot => {

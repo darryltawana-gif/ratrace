@@ -1251,7 +1251,7 @@ def _band(corners, side):
     two short ends of the rectangle.
     """
     nw, sw, se, ne = [tuple(c) for c in corners]
-    road_frac = 0.34
+    road_frac = 0.40
     side_frac = (1.0 - road_frac) / 2.0
     # recompute from original band edges for clarity
     if side == 'upper':
@@ -1263,7 +1263,7 @@ def _band(corners, side):
         b_top_e = _lerp(ne, se, side_frac + road_frac)
         b_bot_w, b_bot_e = sw, se
     # shrink inside the band so each spot is a small portable box
-    vpad = 0.18
+    vpad = 0.22
     t_w = _lerp(b_top_w, b_bot_w, vpad)
     t_e = _lerp(b_top_e, b_bot_e, vpad)
     b_w = _lerp(b_top_w, b_bot_w, 1.0 - vpad)
@@ -1278,7 +1278,7 @@ def spot_polygon(corners, side, index, count):
     t0 = (index - 1) / n
     t1 = index / n
     # gap between spots so each is a distinct portable box
-    gap = (t1 - t0) * 0.18
+    gap = (t1 - t0) * 0.20
     t0i = t0 + gap
     t1i = t1 - gap
     p1 = _lerp(top_west, top_east, t0i)
