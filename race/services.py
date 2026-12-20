@@ -1231,35 +1231,26 @@ def spot_center(corners, side, index, count, upper_count, lower_count):
     """Compute center lat/lng for a spot inside the row rectangle.
 
     corners must be [NW, SW, SE, NE].
-    side is 'upper' (north band) or 'lower' (south band).
+    side is 'upper' (north band) or 'lower' (south band) — opposite
+    vertically with a road/walkway between.
     index is 1-based.
     """
-    nw, sw, se, ne = [tuple(c) for c in corners]
-    # split width into upper / road / lower bands
-    road_frac = 0.22
-    side_frac = (1.0 - road_frac) / 2.0
-    if side == 'upper':
-        # north band: from north edge down by side_frac
-        top_west, top_east = nw, ne
-        bot_west = _lerp(nw, sw, side_frac)
-        bot_east = _lerp(ne, se, side_frac)
-    else:
-        # south band
-        top_west = _lerp(nw, sw, side_frac + road_frac)
-        top_east = _lerp(ne, se, side_frac + road_frac)
-        bot_west, bot_east = sw, se
+    top_west, top_east, bot_west, bot_east = _band(corners, side)
     n = max(count, 1)
-    # position along length (west to east)
     t = (index - 0.5) / n
     mid_west = _lerp(top_west, bot_west, 0.5)
     mid_east = _lerp(top_east, bot_east, 0.5)
     return _lerp(mid_west, mid_east, t)
 
 
-def spot_polygon(corners, side, index, count):
-    """Return polygon coords for a single spot (for map rendering)."""
+def _band(corners, side):
+    """Return (top_west, top_east, bot_west, bot_east) for a parking side band.
+
+    Upper/lower are opposite vertically (north/south) with a road/walkway band
+    between them.
+    """
     nw, sw, se, ne = [tuple(c) for c in corners]
-    road_frac = 0.22
+    road_frac = 0.26
     side_frac = (1.0 - road_frac) / 2.0
     if side == 'upper':
         top_west, top_east = nw, ne
@@ -1269,13 +1260,41 @@ def spot_polygon(corners, side, index, count):
         top_west = _lerp(nw, sw, side_frac + road_frac)
         top_east = _lerp(ne, se, side_frac + road_frac)
         bot_west, bot_east = sw, se
+    # inset the band slightly so spots look like portable boxes, not full slabs
+    pad = 0.12
+    top_west = _lerp(top_west, bot_west, pad)
+    top_east = _lerp(top_east, bot_east, pad)
+    bot_west = _lerp(top_west, bot_west, 0.82)
+    bot_east = _lerp(top_east, bot_east, 0.82)
+    # recompute from original band edges for clarity
+    nw2, sw2, se2, ne2 = [tuple(c) for c in corners]
+    if side == 'upper':
+        b_top_w, b_top_e = nw2, ne2
+        b_bot_w = _lerp(nw2, sw2, side_frac)
+        b_bot_e = _lerp(ne2, se2, side_frac)
+    else:
+        b_top_w = _lerp(nw2, sw2, side_frac + road_frac)
+        b_top_e = _lerp(ne2, se2, side_frac + road_frac)
+        b_bot_w, b_bot_e = sw2, se2
+    # shrink vertically inside the band
+    vpad = 0.10
+    t_w = _lerp(b_top_w, b_bot_w, vpad)
+    t_e = _lerp(b_top_e, b_bot_e, vpad)
+    b_w = _lerp(b_top_w, b_bot_w, 1.0 - vpad)
+    b_e = _lerp(b_top_e, b_bot_e, 1.0 - vpad)
+    return t_w, t_e, b_w, b_e
+
+
+def spot_polygon(corners, side, index, count):
+    """Return polygon coords for a single spot (small portable box)."""
+    top_west, top_east, bot_west, bot_east = _band(corners, side)
     n = max(count, 1)
     t0 = (index - 1) / n
     t1 = index / n
-    # small inset so spots don't touch
-    inset = 0.02
-    t0i = t0 + (t1 - t0) * inset
-    t1i = t1 - (t1 - t0) * inset
+    # gap between spots so each is a distinct portable box
+    gap = (t1 - t0) * 0.12
+    t0i = t0 + gap
+    t1i = t1 - gap
     p1 = _lerp(top_west, top_east, t0i)
     p2 = _lerp(top_west, top_east, t1i)
     p3 = _lerp(bot_west, bot_east, t1i)

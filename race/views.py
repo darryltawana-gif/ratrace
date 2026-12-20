@@ -113,8 +113,8 @@ def manifest(request):
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#f5f7fb",
-        "theme_color": "#0b1f4b",
+        "background_color": "#16a34a",
+        "theme_color": "#16a34a",
         "description": "Live parking availability at Sam Levy's Village.",
         "icons": [
             {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
@@ -140,19 +140,31 @@ def icon_png(request, size):
         from PIL import Image, ImageDraw, ImageFont
     except ImportError:
         raise Http404()
-    img = Image.new("RGBA", (size, size), (11, 31, 75, 255))
+    # Green icon with a bold white "P" for parking
+    img = Image.new("RGBA", (size, size), (22, 163, 74, 255))
     draw = ImageDraw.Draw(img)
-    margin = size // 8
-    draw.rounded_rectangle([margin, margin, size - margin, size - margin], radius=size // 6, outline=(255, 255, 255, 255), width=max(2, size // 40))
+    margin = size // 10
+    # subtle inner plate
+    draw.rounded_rectangle([margin, margin, size - margin, size - margin], radius=size // 5,
+                           fill=(21, 128, 61, 255), outline=(255, 255, 255, 230), width=max(3, size // 32))
     text = "P"
-    font_size = size // 2
-    try:
-        font = ImageFont.truetype("DejaVuSans-Bold.ttf", font_size)
-    except Exception:
+    font_size = int(size * 0.56)
+    font = None
+    for name in ("DejaVuSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf"):
+        try:
+            font = ImageFont.truetype(name, font_size)
+            break
+        except Exception:
+            continue
+    if font is None:
         font = ImageFont.load_default()
     bbox = draw.textbbox((0, 0), text, font=font)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    draw.text(((size - tw) / 2, (size - th) / 2 - size // 20), text, fill=(255, 255, 255, 255), font=font)
+    x = (size - tw) / 2 - bbox[0]
+    y = (size - th) / 2 - bbox[1] - size * 0.02
+    # soft shadow
+    draw.text((x + size * 0.01, y + size * 0.015), text, fill=(0, 0, 0, 60), font=font)
+    draw.text((x, y), text, fill=(255, 255, 255, 255), font=font)
     from io import BytesIO
     buf = BytesIO()
     img.save(buf, format="PNG")

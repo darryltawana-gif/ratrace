@@ -137,24 +137,24 @@
       poly.bindTooltip(row.name + (row.near_entrance ? ' (near entrance)' : ''), {permanent:false, direction:'top'});
       rowLayers.push(poly);
 
-      // road center line visual (mid band) - draw as a thin polygon
+      // road/walkway band between upper (north) and lower (south) sides
       const nw=corners[0], sw=corners[1], se=corners[2], ne=corners[3];
       function lerp(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; }
-      const roadTopW = lerp(nw,sw,0.39), roadTopE = lerp(ne,se,0.39);
-      const roadBotW = lerp(nw,sw,0.61), roadBotE = lerp(ne,se,0.61);
-      L.polygon([roadTopW, roadTopE, roadBotE, roadBotW], {color:'#94a3b8', weight:1, fillColor:'#cbd5e1', fillOpacity:0.45}).addTo(spotLayerGroup);
+      const roadTopW = lerp(nw,sw,0.37), roadTopE = lerp(ne,se,0.37);
+      const roadBotW = lerp(nw,sw,0.63), roadBotE = lerp(ne,se,0.63);
+      L.polygon([roadTopW, roadTopE, roadBotE, roadBotW], {color:'#94a3b8', weight:1, fillColor:'#d7dee8', fillOpacity:0.55}).addTo(spotLayerGroup);
 
       (row.spots||[]).forEach(spot => {
         const p = L.polygon(spot.polygon.map(c=>[c[0],c[1]]), {
-          color: spot.is_taken ? '#b91c1c' : '#15803d',
+          color: spot.is_taken ? '#c53030' : '#1f9d55',
           weight: 1,
           fillColor: spotColor(spot.is_taken),
-          fillOpacity: spot.is_taken ? 0.72 : 0.62
+          fillOpacity: spot.is_taken ? 0.78 : 0.70
         }).addTo(spotLayerGroup);
         const label = spot.label.replace(row.name+'-','');
-        p.bindTooltip(label, {permanent:true, direction:'center', className:'spot-tip'});
+        p.bindTooltip(label + ' • ' + (spot.is_taken ? 'Taken' : 'Free'), {sticky:true, direction:'top', className:'spot-tip'});
         const status = spot.is_taken ? 'TAKEN' : 'FREE';
-        let html = `<b>${esc(spot.label)}</b><br>${esc(row.name)} (${spot.side})<br>Status: <b style="color:${spot.is_taken?'#b91c1c':'#15803d'}">${status}</b>`;
+        let html = `<b>${esc(spot.label)}</b><br>${esc(row.name)} (${spot.side} side)<br>Status: <b style="color:${spot.is_taken?'#b91c1c':'#15803d'}">${status}</b>`;
         if (IS_ADMIN) {
           html += `<br><button onclick="window.__toggleSpot(${spot.id}, ${spot.is_taken ? 0 : 1})" style="margin-top:6px;padding:6px 10px;border-radius:8px;border:0;background:${spot.is_taken?'#16a34a':'#dc2626'};color:#fff;font-weight:800;cursor:pointer">${spot.is_taken?'Mark FREE':'Mark TAKEN'}</button>`;
         }
