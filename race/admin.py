@@ -6,7 +6,8 @@ from .models import (Profile, Race, Participant, Post, Circle, CircleMember,
                      CircleMessage, CircleReaction, ChatRoom, ChatMessage, Review,
                      Report, Comment, PushSubscription, AccountGroup, AccountIdentity,
                      QualitySession, CandidateProfile, StudentProfile, StreetMessage,
-                     StreetReaction, StreetPresence, StudentVoice)
+                     StreetReaction, StreetPresence, StudentVoice, ParkingRow, ParkingSpot,
+                     DriverPresence)
 
 
 @admin.register(Profile)
@@ -154,3 +155,20 @@ class StudentVoiceAdmin(admin.ModelAdmin):
 
 
 admin.site.site_header = "SRC Election Street administration"
+
+
+@admin.register(ParkingRow)
+class ParkingRowAdmin(admin.ModelAdmin):
+    list_display = ("name", "order", "upper_count", "lower_count", "near_entrance")
+    list_editable = ("order", "upper_count", "lower_count", "near_entrance")
+
+@admin.register(ParkingSpot)
+class ParkingSpotAdmin(admin.ModelAdmin):
+    list_display = ("row", "side", "number", "is_taken", "updated_at")
+    list_filter = ("row", "side", "is_taken")
+    list_editable = ("is_taken",)
+
+@admin.register(DriverPresence)
+class DriverPresenceAdmin(admin.ModelAdmin):
+    list_display = ("label", "session_key", "lat", "lng", "is_car", "last_seen")
+    list_filter = ("is_car",)

@@ -445,3 +445,66 @@ class StreetConsumer(Base):
     async def disconnect(self, code):
         if hasattr(self, 'group'):
             await self.channel_layer.group_discard(self.group, self.channel_name)
+
+class ParkingConsumer(Base):
+    async def connect(self):
+        self.group = 'parking_live'
+        await self.channel_layer.group_add(self.group, self.channel_name)
+        await self.accept()
+        state = await database_sync_to_async(services.parking_state)()
+        drivers = await database_sync_to_async(services.active_driver_presences)()
+        await self.send_json({'type': 'init', 'state': state, 'drivers': drivers})
+
+    async def receive_json(self, content):
+        action = content.get('action') or content.get('type')
+        if action == 'driver_location':
+            # trust only session-scoped identity from cookie session
+            session = self.scope.get('session')
+            session_key = session.session_key if session else None
+            if not session_key:
+                return
+            try:
+                lat = float(content.get('lat'))
+                lng = float(content.get('lng'))
+            except (TypeError, ValueError):
+                return
+            if not (-18.0 < lat < -17.5 and 30.8 < lng < 31.4):
+                return
+            is_car = bool(content.get('is_car', True))
+            if not is_car:
+                await database_sync_to_async(services.remove_driver_presence)(session_key)
+                await self.channel_layer.group_send(
+                    self.group, {'type': 'relay', 'payload': {'type': 'driver_left', 'session_key': session_key}})
+                return
+            heading = content.get('heading')
+            try:
+                heading = float(heading) if heading is not None else None
+            except (TypeError, ValueError):
+                heading = None
+            label = str(content.get('label') or 'Driver')[:40]
+            await database_sync_to_async(services.touch_driver_presence)(
+                session_key, lat, lng, heading=heading, is_car=is_car, label=label)
+            drivers = await database_sync_to_async(services.active_driver_presences)()
+            nearest = await database_sync_to_async(services.nearest_free_spot)(lat, lng)
+            await self.channel_layer.group_send(
+                self.group, {'type': 'relay', 'payload': {
+                    'type': 'driver_presence', 'drivers': drivers, 'nearest_free': nearest,
+                    'session_key': session_key}})
+            return
+        if action == 'driver_leave':
+            session = self.scope.get('session')
+            session_key = session.session_key if session else None
+            if session_key:
+                await database_sync_to_async(services.remove_driver_presence)(session_key)
+                await self.channel_layer.group_send(
+                    self.group, {'type': 'relay', 'payload': {'type': 'driver_left', 'session_key': session_key}})
+            return
+        if action == 'ping':
+            state = await database_sync_to_async(services.parking_state)()
+            drivers = await database_sync_to_async(services.active_driver_presences)()
+            await self.send_json({'type': 'pong', 'state': state, 'drivers': drivers})
+
+    async def disconnect(self, code):
+        if hasattr(self, 'group'):
+            await self.channel_layer.group_discard(self.group, self.channel_name)
+

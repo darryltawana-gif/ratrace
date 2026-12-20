@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -1104,3 +1105,315 @@ def street_presence_label(user):
         return f"{candidate.display_name} ({candidate.position})"
     student = getattr(user, "student_profile", None)
     return student.fruit_name if student else user.username
+
+# ------------------------------- Sam Levy's Village Parking -------------------------------
+
+SAM_LEVY_CENTER = {"lat": -17.7596554, "lng": 31.0893415}
+DRIVER_PRESENCE_TTL = 45  # seconds
+
+# Exact row data provided by the user (real coordinates).
+SAM_LEVY_ROWS = [
+    {
+        "name": "Row 1", "order": 1, "near_entrance": True,
+        "upper_count": 20, "lower_count": 16,
+        "corners": [[-17.759467, 31.089437], [-17.759569, 31.089456], [-17.759341, 31.090083], [-17.759427, 31.090093]],
+    },
+    {
+        "name": "Row 2", "order": 2, "near_entrance": False,
+        "upper_count": 22, "lower_count": 20,
+        "corners": [[-17.759614, 31.089457], [-17.759718, 31.089473], [-17.759473, 31.090114], [-17.759574, 31.090138]],
+    },
+    {
+        "name": "Row 3", "order": 3, "near_entrance": False,
+        "upper_count": 25, "lower_count": 22,
+        "corners": [[-17.759768, 31.089487], [-17.759850, 31.089486], [-17.759621, 31.090148], [-17.759724, 31.090171]],
+    },
+    {
+        "name": "Row 4", "order": 4, "near_entrance": False,
+        "upper_count": 25, "lower_count": 26,
+        "corners": [[-17.759898, 31.089492], [-17.760024, 31.089500], [-17.759764, 31.090180], [-17.759851, 31.090205]],
+    },
+    {
+        "name": "Row 5", "order": 5, "near_entrance": False,
+        "upper_count": 26, "lower_count": 26,
+        "corners": [[-17.760074, 31.089507], [-17.760175, 31.089512], [-17.759912, 31.090217], [-17.760018, 31.090240]],
+    },
+    {
+        "name": "Row 6", "order": 6, "near_entrance": False,
+        "upper_count": 22, "lower_count": 25,
+        "corners": [[-17.760218, 31.089515], [-17.760344, 31.089530], [-17.760018, 31.090243], [-17.760161, 31.090272]],
+    },
+    {
+        "name": "Row 7", "order": 7, "near_entrance": False,
+        "upper_count": 25, "lower_count": 24,
+        "corners": [[-17.760395, 31.089534], [-17.760472, 31.089522], [-17.760215, 31.090292], [-17.760316, 31.090301]],
+    },
+    {
+        "name": "Row 8", "order": 8, "near_entrance": False,
+        "upper_count": 14, "lower_count": 25,
+        "corners": [[-17.760514, 31.089540], [-17.760598, 31.089577], [-17.760336, 31.090349], [-17.760404, 31.090369]],
+    },
+]
+
+
+def _dist_m(a, b):
+    latm = 111320
+    lonm = 111320 * math.cos(math.radians((a[0] + b[0]) / 2))
+    return math.hypot((a[0] - b[0]) * latm, (a[1] - b[1]) * lonm)
+
+
+def _cross(o, a, b):
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+
+def normalize_row_corners(corners):
+    """Return corners ordered as [NW, SW, SE, NE] (convex, non-crossing).
+
+    This makes the "upper" side the north long edge and the "lower" side the
+    south long edge, matching the user's upper/lower spot counts.
+    """
+    pts = [tuple(map(float, c)) for c in corners]
+    if len(pts) != 4:
+        return pts
+    # convex hull order (all cross products same sign)
+    import itertools
+    candidates = []
+    for perm in itertools.permutations(range(4)):
+        if perm[0] != 0:
+            continue
+        p = [pts[i] for i in perm]
+        crosses = [_cross(p[i], p[(i + 1) % 4], p[(i + 2) % 4]) for i in range(4)]
+        if all(c > 0 for c in crosses) or all(c < 0 for c in crosses):
+            edges = [_dist_m(p[i], p[(i + 1) % 4]) for i in range(4)]
+            # want rectangle-like alternating short/long
+            if (edges[0] < edges[1] and edges[2] < edges[3]) or (edges[0] > edges[1] and edges[2] > edges[3]):
+                candidates.append(p)
+    if not candidates:
+        return pts
+    # pick orientation where first edge is the west short edge going south-ish
+    # so order becomes NW, SW, SE, NE.
+    def score(p):
+        # p0 should be north-west, p1 south-west, p2 south-east, p3 north-east
+        s = 0
+        s -= (p[0][0])  # want less negative? actually north means larger lat (closer to 0)
+        return s
+    best = None
+    for p in candidates:
+        # rotate so index 0 is the northmost-westmost point
+        # northmost = max lat
+        start = max(range(4), key=lambda i: (p[i][0], -p[i][1]))
+        ordered = [p[(start + k) % 4] for k in range(4)]
+        # Now ordered[0] is northmost. Check neighbor directions.
+        # We want ordered[0]=NW, ordered[1]=SW, ordered[2]=SE, ordered[3]=NE
+        # i.e. ordered[1] should be south of ordered[0] (more negative lat)
+        # and ordered[3] should be east-ish of ordered[0] or south-east path
+        if ordered[1][0] > ordered[0][0] - 0.000001:
+            # going north instead of south; reverse
+            ordered = [ordered[0]] + list(reversed(ordered[1:]))
+        # Now ordered[0]=N-most, ordered[1] goes south, ordered[2] goes east, ordered[3] goes north
+        # determine which of 0/1/3 is NW vs NE
+        # westmost among top two (0 and 3)
+        top_west = ordered[0] if ordered[0][1] <= ordered[3][1] else ordered[3]
+        top_east = ordered[3] if ordered[0][1] <= ordered[3][1] else ordered[0]
+        bot_west = ordered[1] if ordered[1][1] <= ordered[2][1] else ordered[2]
+        bot_east = ordered[2] if ordered[1][1] <= ordered[2][1] else ordered[1]
+        # canonical: NW, SW, SE, NE
+        best = [top_west, bot_west, bot_east, top_east]
+        break
+    return best or pts
+
+
+def _lerp(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def spot_center(corners, side, index, count, upper_count, lower_count):
+    """Compute center lat/lng for a spot inside the row rectangle.
+
+    corners must be [NW, SW, SE, NE].
+    side is 'upper' (north band) or 'lower' (south band).
+    index is 1-based.
+    """
+    nw, sw, se, ne = [tuple(c) for c in corners]
+    # split width into upper / road / lower bands
+    road_frac = 0.22
+    side_frac = (1.0 - road_frac) / 2.0
+    if side == 'upper':
+        # north band: from north edge down by side_frac
+        top_west, top_east = nw, ne
+        bot_west = _lerp(nw, sw, side_frac)
+        bot_east = _lerp(ne, se, side_frac)
+    else:
+        # south band
+        top_west = _lerp(nw, sw, side_frac + road_frac)
+        top_east = _lerp(ne, se, side_frac + road_frac)
+        bot_west, bot_east = sw, se
+    n = max(count, 1)
+    # position along length (west to east)
+    t = (index - 0.5) / n
+    mid_west = _lerp(top_west, bot_west, 0.5)
+    mid_east = _lerp(top_east, bot_east, 0.5)
+    return _lerp(mid_west, mid_east, t)
+
+
+def spot_polygon(corners, side, index, count):
+    """Return polygon coords for a single spot (for map rendering)."""
+    nw, sw, se, ne = [tuple(c) for c in corners]
+    road_frac = 0.22
+    side_frac = (1.0 - road_frac) / 2.0
+    if side == 'upper':
+        top_west, top_east = nw, ne
+        bot_west = _lerp(nw, sw, side_frac)
+        bot_east = _lerp(ne, se, side_frac)
+    else:
+        top_west = _lerp(nw, sw, side_frac + road_frac)
+        top_east = _lerp(ne, se, side_frac + road_frac)
+        bot_west, bot_east = sw, se
+    n = max(count, 1)
+    t0 = (index - 1) / n
+    t1 = index / n
+    # small inset so spots don't touch
+    inset = 0.02
+    t0i = t0 + (t1 - t0) * inset
+    t1i = t1 - (t1 - t0) * inset
+    p1 = _lerp(top_west, top_east, t0i)
+    p2 = _lerp(top_west, top_east, t1i)
+    p3 = _lerp(bot_west, bot_east, t1i)
+    p4 = _lerp(bot_west, bot_east, t0i)
+    return [[p1[0], p1[1]], [p2[0], p2[1]], [p3[0], p3[1]], [p4[0], p4[1]]]
+
+
+def ensure_parking_seeded():
+    from .models import ParkingRow, ParkingSpot
+    if ParkingRow.objects.exists():
+        return
+    for data in SAM_LEVY_ROWS:
+        corners = normalize_row_corners(data["corners"])
+        row = ParkingRow.objects.create(
+            name=data["name"], order=data["order"], near_entrance=data["near_entrance"],
+            corners=corners, upper_count=data["upper_count"], lower_count=data["lower_count"])
+        spots = []
+        for i in range(1, data["upper_count"] + 1):
+            spots.append(ParkingSpot(row=row, side="upper", number=i))
+        for i in range(1, data["lower_count"] + 1):
+            spots.append(ParkingSpot(row=row, side="lower", number=i))
+        ParkingSpot.objects.bulk_create(spots)
+
+
+def parking_state():
+    """Full parking state for the live map."""
+    from .models import ParkingRow
+    ensure_parking_seeded()
+    rows = []
+    for row in ParkingRow.objects.prefetch_related("spots").all():
+        corners = normalize_row_corners(row.corners)
+        spot_list = []
+        for s in row.spots.all():
+            count = row.upper_count if s.side == "upper" else row.lower_count
+            center = spot_center(corners, s.side, s.number, count, row.upper_count, row.lower_count)
+            poly = spot_polygon(corners, s.side, s.number, count)
+            spot_list.append({
+                "id": s.id,
+                "side": s.side,
+                "number": s.number,
+                "label": s.label,
+                "is_taken": s.is_taken,
+                "lat": center[0],
+                "lng": center[1],
+                "polygon": poly,
+            })
+        free = sum(1 for s in spot_list if not s["is_taken"])
+        rows.append({
+            "id": row.id,
+            "name": row.name,
+            "order": row.order,
+            "near_entrance": row.near_entrance,
+            "corners": corners,
+            "upper_count": row.upper_count,
+            "lower_count": row.lower_count,
+            "total": len(spot_list),
+            "free": free,
+            "taken": len(spot_list) - free,
+            "spots": spot_list,
+        })
+    total = sum(r["total"] for r in rows)
+    free = sum(r["free"] for r in rows)
+    return {
+        "center": SAM_LEVY_CENTER,
+        "rows": rows,
+        "total": total,
+        "free": free,
+        "taken": total - free,
+    }
+
+
+def set_spot_taken(spot_id, is_taken):
+    from .models import ParkingSpot
+    spot = ParkingSpot.objects.select_related("row").filter(pk=spot_id).first()
+    if not spot:
+        return None
+    spot.is_taken = bool(is_taken)
+    spot.save(update_fields=["is_taken", "updated_at"])
+    return spot
+
+
+def touch_driver_presence(session_key, lat, lng, heading=None, is_car=True, label=""):
+    from .models import DriverPresence
+    if not session_key:
+        return None
+    obj, _ = DriverPresence.objects.update_or_create(
+        session_key=session_key,
+        defaults={
+            "lat": float(lat), "lng": float(lng),
+            "heading": float(heading) if heading is not None else None,
+            "is_car": bool(is_car),
+            "label": (label or "")[:80],
+            "last_seen": timezone.now(),
+        })
+    return obj
+
+
+def remove_driver_presence(session_key):
+    from .models import DriverPresence
+    if session_key:
+        DriverPresence.objects.filter(session_key=session_key).delete()
+
+
+def active_driver_presences(exclude_session=None):
+    from .models import DriverPresence
+    cutoff = timezone.now() - timedelta(seconds=DRIVER_PRESENCE_TTL)
+    DriverPresence.objects.filter(last_seen__lt=cutoff).delete()
+    qs = DriverPresence.objects.filter(last_seen__gte=cutoff, is_car=True)
+    if exclude_session:
+        qs = qs.exclude(session_key=exclude_session)
+    return [{
+        "session_key": p.session_key,
+        "label": p.label or "Driver",
+        "lat": p.lat,
+        "lng": p.lng,
+        "heading": p.heading,
+        "last_seen": p.last_seen.isoformat(),
+    } for p in qs]
+
+
+def nearest_free_spot(lat, lng):
+    """Find nearest free spot to a lat/lng."""
+    state = parking_state()
+    best = None
+    best_d = None
+    for row in state["rows"]:
+        for spot in row["spots"]:
+            if spot["is_taken"]:
+                continue
+            dist = _dist_m((lat, lng), (spot["lat"], spot["lng"]))
+            if best_d is None or dist < best_d:
+                best_d = dist
+                best = {
+                    "row_id": row["id"], "row_name": row["name"],
+                    "spot_id": spot["id"], "spot_label": spot["label"],
+                    "side": spot["side"], "number": spot["number"],
+                    "lat": spot["lat"], "lng": spot["lng"],
+                    "distance_m": round(dist, 1),
+                    "free_in_row": row["free"],
+                }
+    return best

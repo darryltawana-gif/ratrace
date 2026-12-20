@@ -6,62 +6,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#0b1f4b">
-<title>{% block title %}SRC Election Street{% endblock %}</title>
+<title>{% block title %}Sam Levy's Village Parking{% endblock %}</title>
 <link rel="manifest" href="/manifest.json">
-<meta name="application-name" content="Election Street">
-<meta name="apple-mobile-web-app-title" content="Election Street">
-<link rel="icon" sizes="32x32" href="/icon-32.png?v=3">
-<link rel="icon" sizes="192x192" href="/icon-192.png?v=3">
-<link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png?v=3">
+<link rel="icon" href="/icon-192.png">
 <style>
  :root{color-scheme:light; --navy:#0b1f4b; --navy2:#16336f; --bg:#f5f7fb; --card:#ffffff; --border:#d9e2f2; --muted:#5a6a86;
-   --red:#d90429; --red2:#ef233c; --blue:#2563eb; --green:#16a34a; --gold:#f4b400; --soft:#eef3ff;}
+   --red:#d90429; --blue:#2563eb; --green:#16a34a; --soft:#eef3ff;}
  *{box-sizing:border-box}
  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:#12203a;line-height:1.45}
  a{color:var(--blue)}
- .wrap{max-width:1100px;margin:0 auto;padding:18px}
+ .wrap{max-width:1180px;margin:0 auto;padding:18px}
  nav{position:sticky;top:0;z-index:30;background:linear-gradient(120deg,#08142f,#10295d);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.18)}
- .nav-inner{max-width:1100px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
- .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;font-weight:900;letter-spacing:.02em}
- .brand-mark{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--red),#ff6b7a);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:.95rem;box-shadow:0 6px 16px rgba(217,4,41,.35)}
- .brand-name{font-size:1.1rem;line-height:1.1}
+ .nav-inner{max-width:1180px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+ .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;font-weight:900}
+ .brand-mark{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#16a34a,#4ade80);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1rem;box-shadow:0 6px 16px rgba(22,163,74,.35)}
+ .brand-name{font-size:1.05rem;line-height:1.1}
  .brand-name small{display:block;font-size:.68rem;color:#c9d8fb;font-weight:700;letter-spacing:.12em}
  .nav-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
  .nav-link{color:#e6eeff;text-decoration:none;padding:9px 12px;border-radius:10px;font-weight:700;font-size:.9rem}
  .nav-link:hover,.nav-link.active{background:rgba(255,255,255,.12);color:#fff}
  .nav-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
- .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--red);color:#fff;border:none;border-radius:12px;padding:11px 18px;font-weight:800;font-size:.92rem;cursor:pointer;text-decoration:none;box-shadow:0 6px 16px rgba(217,4,41,.2)}
- .btn:hover{background:#be0324}
+ .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--green);color:#fff;border:none;border-radius:12px;padding:11px 18px;font-weight:800;font-size:.92rem;cursor:pointer;text-decoration:none;box-shadow:0 6px 16px rgba(22,163,74,.2)}
+ .btn:hover{background:#128a43}
  .btn.navy{background:var(--navy)} .btn.navy:hover{background:#16336f}
- .btn.blue{background:var(--blue)} .btn.blue:hover{background:#1d4ed8}
- .btn.green{background:var(--green)} .btn.green:hover{background:#128a43}
- .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.28);box-shadow:none}
+ .btn.red{background:var(--red)} .btn.red:hover{background:#be0324}
  .btn.light{background:#eef3ff;color:var(--navy);box-shadow:none;border:1px solid #d5e1fb}
  .btn.small{padding:8px 12px;font-size:.82rem;border-radius:10px}
  .card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px;box-shadow:0 8px 24px rgba(16,36,76,.06)}
  .muted{color:var(--muted)}
- .hero{background:linear-gradient(130deg,#08142f 0%,#132d63 55%,#1a3f86 100%);color:#fff;border-radius:28px;padding:28px;box-shadow:0 18px 40px rgba(11,31,75,.22);position:relative;overflow:hidden}
- .hero:after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.06)}
- .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:.72rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#b9cffd}
- .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
- @media (max-width:800px){.grid2{grid-template-columns:1fr}}
+ .footer{padding:26px 18px;text-align:center;color:var(--muted);font-size:.84rem}
  .msg{padding:12px 14px;border-radius:12px;margin:10px 0;font-weight:600}
  .messages .msg,.msg.info{background:#eef5ff;color:#18407a;border:1px solid #cfe0ff}
  .msg.success{background:#ecfbf1;color:#166534;border:1px solid #bde5c8}
  .msg.error{background:#fff1f3;color:#b00320;border:1px solid #f3c7cf}
- .field{margin-bottom:14px}
- label{display:block;font-weight:800;font-size:.86rem;margin-bottom:6px;color:#24365c}
- input[type=text],input[type=password],input[type=email],input[type=file],select,textarea{width:100%;padding:12px 14px;border:1px solid #cfd9ea;border-radius:12px;font:inherit;background:#fff;color:#12203a}
- textarea{resize:vertical}
- .err{color:#b00320;font-size:.8rem;font-weight:700;margin-top:5px}
  .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#eef3ff;color:#1f3f7a;font-weight:800;font-size:.76rem}
- .footer{padding:26px 18px;text-align:center;color:var(--muted);font-size:.84rem}
- .notice{background:#fff8e7;border:1px solid #f2dea7;color:#7a5600;padding:12px 14px;border-radius:14px;font-weight:600}
- .site-alert{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#0b1f4b;color:#fff;padding:14px 18px;border-radius:16px;box-shadow:0 18px 40px rgba(0,0,0,.28);font-weight:800;max-width:92vw;z-index:90;opacity:0;pointer-events:none;transition:all .25s;cursor:pointer}
- .site-alert.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
- .site-alert small{display:block;font-weight:600;opacity:.85;margin-top:4px}
- .empty{padding:22px;border:2px dashed #d7e2f5;border-radius:16px;color:var(--muted);text-align:center;background:#fbfcff}
- .chip{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;background:#eef3ff;color:#20407a;font-size:.75rem;font-weight:800}
 </style>
 {% block extra_head %}{% endblock %}
 </head>
@@ -69,28 +47,19 @@
 <nav>
   <div class="nav-inner">
     <a class="brand" href="/">
-      <span class="brand-mark">ELS</span>
-      <span class="brand-name"><small>SRC</small>Election Street</span>
+      <span class="brand-mark">P</span>
+      <span class="brand-name"><small>SAM LEVY'S VILLAGE</small>Parking</span>
     </a>
     <div class="nav-links">
       <a class="nav-link {% if request.path == '/' %}active{% endif %}" href="/">Home</a>
-      <a class="nav-link {% if '/community' in request.path %}active{% endif %}" href="{% url 'community' %}">Community</a>
-      <a class="nav-link {% if '/voice' in request.path %}active{% endif %}" href="{% url 'student_voice' %}">Student Voice</a>
+      <a class="nav-link {% if '/parking' in request.path %}active{% endif %}" href="{% url 'parking_live' %}">Live Parking Map</a>
     </div>
     <div class="nav-actions">
-      {% if user.is_authenticated %}
-        <span class="pill">{{ my_student.fruit_name|default:user.username }}</span>
-        {% if my_candidate %}
-          <a class="btn small ghost" href="{% url 'candidate_public' my_candidate.id %}">My Candidate Profile</a>
-        {% else %}
-          <a class="btn small ghost" href="{% url 'candidate_setup' %}">Candidate Setup</a>
-        {% endif %}
-        <form method="post" action="{% url 'logout' %}" style="margin:0">{% csrf_token %}
-          <button class="btn small light" type="submit">Logout</button>
-        </form>
+      {% if user.is_authenticated and user.is_staff %}
+        <span class="pill">Admin</span>
+        <a class="btn small light" href="/admin/">Admin panel</a>
       {% else %}
-        <a class="btn small ghost" href="{% url 'login' %}">Login</a>
-        <a class="btn small" href="{% url 'signup' %}">Student Sign up</a>
+        <a class="btn small light" href="/admin/login/?next={{ request.path }}">Admin login</a>
       {% endif %}
     </div>
   </div>
@@ -104,114 +73,10 @@
       {% endfor %}
     </div>
   {% endif %}
-
-  {% if user.is_authenticated %}
-  <div id="push-banner" class="notice" style="display:none;margin-bottom:16px">
-    Turn on notifications so you know when a student wants to talk to a candidate.
-    <button class="btn small navy" id="enablePushBtn" style="margin-left:8px">Turn on alerts</button>
-    <span id="pushStatus" class="muted" style="margin-left:8px"></span>
-  </div>
-  {% endif %}
-
   {% block content %}{% endblock %}
 </div>
 
-<div class="footer">SRC Election Street (ELS) - a safe place for students to know candidates, talk, and be heard.</div>
-<div class="site-alert" id="siteAlert" role="status" aria-live="polite"></div>
-
-<script>
-(function(){
-  const vapidPublicKey = "{{ vapid_public_key|default:'' }}";
-  function urlBase64ToUint8Array(base64String) {
-    const padding = '='.repeat((4 - base64String.length % 4) % 4);
-    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-    const rawData = atob(base64); const output = new Uint8Array(rawData.length);
-    for (let i = 0; i < rawData.length; ++i) output[i] = rawData.charCodeAt(i);
-    return output;
-  }
-  async function registerSw(){
-    if (!('serviceWorker' in navigator)) return null;
-    try { return await navigator.serviceWorker.register('/sw.js'); } catch(e) { return null; }
-  }
-  async function subscribePush(){
-    const status = document.getElementById('pushStatus');
-    const setStatus = (t) => { if (status) status.textContent = t; };
-    if (!vapidPublicKey) { setStatus('Notifications are not configured on this server yet.'); return false; }
-    if (!('Notification' in window)) { setStatus('This browser does not support notifications.'); return false; }
-    const reg = await registerSw();
-    if (!reg) { setStatus('Service worker not available.'); return false; }
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { setStatus('Permission was not granted.'); return false; }
-    const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:urlBase64ToUint8Array(vapidPublicKey)});
-    const resp = await fetch('/push/subscribe/', {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')}, body: JSON.stringify(sub)});
-    setStatus(resp.ok ? 'Alerts are on.' : 'Could not save subscription.');
-    if (resp.ok) { const pb = document.getElementById('push-banner'); if (pb) pb.style.display='none'; }
-    return resp.ok;
-  }
-  function getCookie(name){ let v=null; if(document.cookie) document.cookie.split(';').forEach(c=>{c=c.trim(); if(c.startsWith(name+'=')) v=decodeURIComponent(c.slice(name.length+1));}); return v; }
-  window.elsGetCookie = getCookie;
-  window.elsVapid = vapidPublicKey;
-  window.elsSubscribePush = subscribePush;
-  registerSw();
-  const banner = document.getElementById('push-banner');
-  if (banner && vapidPublicKey && 'Notification' in window && Notification.permission !== 'granted') {
-    banner.style.display='block';
-    document.getElementById('enablePushBtn').addEventListener('click', subscribePush);
-  }
-
-  // Site-wide alerts (for example "a student wants to talk to a candidate").
-  // They reach every open page, not just the street page, and vibrate the phone.
-  const isLoggedIn = {{ user.is_authenticated|yesno:"true,false" }};
-  const alertEl = document.getElementById('siteAlert');
-  let alertTimer = null;
-  function escapeAlertHtml(s){
-    return String(s || '').replace(/[&<>"']/g, function(m){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];
-    });
-  }
-  function showSiteAlert(d){
-    if (!alertEl || !d || !d.title) return;
-    alertEl.innerHTML = '<strong>' + escapeAlertHtml(d.title) + '</strong>' +
-      (d.body ? '<small>' + escapeAlertHtml(d.body) + '</small>' : '');
-    alertEl.classList.add('show');
-    if (alertTimer) clearTimeout(alertTimer);
-    alertTimer = setTimeout(function(){ alertEl.classList.remove('show'); }, 9000);
-    alertEl.onclick = function(){ if (d.url) window.location.href = d.url; };
-    if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch(e) {} }
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
-      navigator.serviceWorker.ready.then(function(reg){
-        reg.showNotification(d.title, {
-          body: d.body || '', icon: '/icon-192.png?v=3', badge: '/icon-192.png?v=3',
-          data: {url: d.url || '/'}, tag: d.tag || 'els-alert',
-          renotify: true, vibrate: [200, 100, 200]
-        });
-      }).catch(function(){});
-    }
-  }
-  if (isLoggedIn) {
-    let lobbyWs = null, lobbyRetry = 0;
-    function connectLobby(){
-      try {
-        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-        lobbyWs = new WebSocket(proto + '://' + location.host + '/ws/lobby/');
-      } catch(e) { return; }
-      lobbyWs.onopen = function(){ lobbyRetry = 0; };
-      lobbyWs.onmessage = function(ev){
-        try {
-          const d = JSON.parse(ev.data);
-          if (d && d.type === 'community_alert') showSiteAlert(d);
-        } catch(e) {}
-      };
-      lobbyWs.onclose = function(){
-        const wait = Math.min(20000, 1000 * Math.pow(2, lobbyRetry++));
-        setTimeout(connectLobby, wait);
-      };
-      lobbyWs.onerror = function(){ try { lobbyWs.close(); } catch(e) {} };
-    }
-    connectLobby();
-  }
-})();
-</script>
+<div class="footer">Sam Levy's Village Parking — live parking availability. Drivers should only share GPS while in a car and parked/stationary safely.</div>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

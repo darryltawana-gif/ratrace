@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+{% block title %}Sam Levy's Village Live Parking{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+ .layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+ @media(max-width:980px){.layout{grid-template-columns:1fr}}
+ #map{height:72vh;min-height:460px;border-radius:20px;border:1px solid var(--border);box-shadow:0 8px 24px rgba(16,36,76,.08);background:#e8eef5}
+ .panel .row-card{border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px;background:#fbfcff}
+ .row-card h3{margin:0 0 4px;font-size:1rem;display:flex;justify-content:space-between;gap:8px;align-items:center}
+ .row-card .counts{font-size:.82rem;color:var(--muted);font-weight:700}
+ .bar{height:10px;background:#e9eef7;border-radius:999px;overflow:hidden;margin-top:8px}
+ .bar > span{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#16a34a)}
+ .legend{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
+ .legend span{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:800;color:#334}
+ .sw{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.1)}
+ .sw.free{background:#3ddc84}.sw.taken{background:#ef4444}.sw.road{background:#cbd5e1}.sw.me{background:#2563eb}.sw.car{background:#f59e0b}
+ .status-box{padding:12px 14px;border-radius:14px;background:#f7faff;border:1px solid #dbe7fb;margin-bottom:12px}
+ .status-box .big{font-weight:900;color:var(--navy)}
+ .gps-controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+ .hint{font-size:.8rem;color:var(--muted);margin-top:8px}
+ .car-icon{font-size:22px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+ .me-icon{font-size:20px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+ .spot-label{background:transparent;border:0;box-shadow:none;font-size:9px;font-weight:800;color:#123;}
+ .leaflet-tooltip.spot-tip{background:rgba(255,255,255,.92);border:1px solid #cfd9ea;border-radius:8px;padding:2px 5px;font-size:10px;font-weight:800;color:#16336f;box-shadow:none}
+ .admin-note{background:#fff8e7;border:1px solid #f2dea7;color:#7a5600;padding:10px 12px;border-radius:12px;font-weight:700;font-size:.82rem;margin-bottom:12px}
+ .topbar{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px}
+ .live-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#c7d2e2;margin-right:6px}
+ .live-dot.on{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+</style>
+{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <span class="pill">Sam Levy's Village • Borrowdale, Harare</span>
+    <h1 style="margin:8px 0 4px">Live Parking Map</h1>
+    <p class="muted" style="margin:0">Real map location. Green = free, Red = taken. Updates live for everyone.</p>
+  </div>
+  <div style="text-align:right">
+    <div id="liveStatus" style="font-weight:800;color:#b00320"><span class="live-dot" id="liveDot"></span>Connecting…</div>
+    <div class="muted" style="font-size:.82rem" id="lastUpdate"></div>
+  </div>
+</div>
+
+<div class="layout">
+  <div>
+    <div id="map"></div>
+    <div class="legend">
+      <span><span class="sw free"></span>Free spot</span>
+      <span><span class="sw taken"></span>Taken spot</span>
+      <span><span class="sw road"></span>Road/walkway</span>
+      <span><span class="sw me"></span>Your location</span>
+      <span><span class="sw car"></span>Other driver (live)</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="card" style="padding:16px">
+      <div class="status-box">
+        <div class="big" id="summaryBig">Loading parking…</div>
+        <div class="muted" style="font-size:.85rem;margin-top:4px" id="summarySmall">Sam Levy's Village parking bay</div>
+      </div>
+
+      <div id="gpsBox" class="status-box" style="background:#f0fbf4;border-color:#cdebd7">
+        <div style="font-weight:900;color:#166534;margin-bottom:4px">Driver GPS (live)</div>
+        <div class="muted" style="font-size:.82rem">Turn on GPS only if you are in a car. This shows your car moving to everyone on the platform.</div>
+        <div class="gps-controls">
+          <button class="btn small" id="btnImInCar" type="button">I'm in a car — turn on GPS</button>
+          <button class="btn small light" id="btnStopGps" type="button" style="display:none">Stop sharing</button>
+        </div>
+        <div class="hint" id="gpsStatus">GPS is off.</div>
+        <div class="hint" id="nearestInfo"></div>
+      </div>
+
+      {% if is_admin %}
+      <div class="admin-note">Admin mode: tap a spot on the map to mark it <b>Free</b> or <b>Taken</b>. Changes go live to everyone.</div>
+      {% endif %}
+
+      <h2 style="margin:6px 0 10px;font-size:1.05rem">Rows</h2>
+      <div id="rowsList"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  const IS_ADMIN = {{ is_admin|yesno:"true,false" }};
+  const CENTER = {{ center_json|safe }};
+  let state = {{ state_json|safe }};
+  const mySession = null;
+  let mySessionKey = null;
+  let map, rowLayers = [], spotLayerGroup, driverLayerGroup, myMarker = null, routeLine = null, nearestMarker = null;
+  let drivers = {};
+  let watchId = null;
+  let ws = null;
+  let wsOk = false;
+
+  function csrf(){
+    const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function esc(s){ return (s||'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+  function setLive(on){
+    wsOk = !!on;
+    document.getElementById('liveDot').classList.toggle('on', on);
+    document.getElementById('liveStatus').innerHTML = '<span class="live-dot '+(on?'on':'')+'" id="liveDot"></span>' + (on ? 'Live' : 'Reconnecting…');
+    document.getElementById('liveStatus').style.color = on ? '#15803d' : '#b00320';
+  }
+
+  function initMap(){
+    map = L.map('map', {zoomControl:true}).setView([CENTER.lat, CENTER.lng], 19);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 22,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+    // Also add a satellite-like option note: OSM is the base; real coords are used for overlay.
+    spotLayerGroup = L.layerGroup().addTo(map);
+    driverLayerGroup = L.layerGroup().addTo(map);
+    L.marker([CENTER.lat, CENTER.lng]).addTo(map).bindPopup("<b>Sam Levy's Village</b><br>Borrowdale Rd, Harare");
+  }
+
+  function spotColor(taken){ return taken ? '#ef4444' : '#22c55e'; }
+
+  function renderState(){
+    spotLayerGroup.clearLayers();
+    rowLayers = [];
+    let total=0, free=0;
+    (state.rows||[]).forEach(row => {
+      total += row.total; free += row.free;
+      // row outline
+      const corners = row.corners.map(c => [c[0], c[1]]);
+      const poly = L.polygon(corners, {color:'#1e3a8a', weight:2, fill:false, dashArray:'6 4'}).addTo(spotLayerGroup);
+      poly.bindTooltip(row.name + (row.near_entrance ? ' (near entrance)' : ''), {permanent:false, direction:'top'});
+      rowLayers.push(poly);
+
+      // road center line visual (mid band) - draw as a thin polygon
+      const nw=corners[0], sw=corners[1], se=corners[2], ne=corners[3];
+      function lerp(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; }
+      const roadTopW = lerp(nw,sw,0.39), roadTopE = lerp(ne,se,0.39);
+      const roadBotW = lerp(nw,sw,0.61), roadBotE = lerp(ne,se,0.61);
+      L.polygon([roadTopW, roadTopE, roadBotE, roadBotW], {color:'#94a3b8', weight:1, fillColor:'#cbd5e1', fillOpacity:0.45}).addTo(spotLayerGroup);
+
+      (row.spots||[]).forEach(spot => {
+        const p = L.polygon(spot.polygon.map(c=>[c[0],c[1]]), {
+          color: spot.is_taken ? '#b91c1c' : '#15803d',
+          weight: 1,
+          fillColor: spotColor(spot.is_taken),
+          fillOpacity: spot.is_taken ? 0.72 : 0.62
+        }).addTo(spotLayerGroup);
+        const label = spot.label.replace(row.name+'-','');
+        p.bindTooltip(label, {permanent:true, direction:'center', className:'spot-tip'});
+        const status = spot.is_taken ? 'TAKEN' : 'FREE';
+        let html = `<b>${esc(spot.label)}</b><br>${esc(row.name)} (${spot.side})<br>Status: <b style="color:${spot.is_taken?'#b91c1c':'#15803d'}">${status}</b>`;
+        if (IS_ADMIN) {
+          html += `<br><button onclick="window.__toggleSpot(${spot.id}, ${spot.is_taken ? 0 : 1})" style="margin-top:6px;padding:6px 10px;border-radius:8px;border:0;background:${spot.is_taken?'#16a34a':'#dc2626'};color:#fff;font-weight:800;cursor:pointer">${spot.is_taken?'Mark FREE':'Mark TAKEN'}</button>`;
+        }
+        p.bindPopup(html);
+      });
+    });
+    document.getElementById('summaryBig').textContent = `${free} free / ${total} total spots`;
+    document.getElementById('summarySmall').textContent = `${total-free} taken right now • ${ (state.rows||[]).length } rows • live updates`;
+    document.getElementById('lastUpdate').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    renderRowsList();
+  }
+
+  function renderRowsList(){
+    const box = document.getElementById('rowsList');
+    box.innerHTML = (state.rows||[]).map(row => {
+      const pct = row.total ? Math.round((row.free/row.total)*100) : 0;
+      return `<div class="row-card">
+        <h3><span>${esc(row.name)}${row.near_entrance?' <span style="color:#2563eb;font-size:.72rem">(near entrance)</span>':''}</span><span style="color:${row.free?'#15803d':'#b91c1c'}">${row.free} free</span></h3>
+        <div class="counts">Upper: ${row.upper_count} • Lower: ${row.lower_count} • Taken: ${row.taken}/${row.total}</div>
+        <div class="bar"><span style="width:${pct}%"></span></div>
+      </div>`;
+    }).join('');
+  }
+
+  window.__toggleSpot = async function(spotId, taken){
+    try {
+      const body = new URLSearchParams({taken: String(taken)});
+      const resp = await fetch(`/parking/spot/${spotId}/toggle/`, {method:'POST', headers:{'X-CSRFToken':csrf(),'Content-Type':'application/x-www-form-urlencoded'}, body});
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.state) { state = data.state; renderState(); }
+      } else if (resp.status === 403) {
+        alert('Admin login required to mark spots.');
+        window.location.href = '/admin/login/?next=' + encodeURIComponent(window.location.pathname);
+      } else {
+        alert('Could not update spot.');
+      }
+    } catch(e) { alert('Network error.'); }
+  };
+
+  function renderDrivers(list){
+    driverLayerGroup.clearLayers();
+    (list||[]).forEach(d => {
+      if (mySessionKey && d.session_key === mySessionKey) return;
+      const icon = L.divIcon({className:'', html:'<div class="car-icon">🚗</div>', iconSize:[24,24], iconAnchor:[12,12]});
+      const m = L.marker([d.lat, d.lng], {icon}).addTo(driverLayerGroup);
+      m.bindTooltip(esc(d.label || 'Driver') + ' (in car)', {direction:'top'});
+    });
+  }
+
+  function updateNearest(nearest, myLat, myLng){
+    const box = document.getElementById('nearestInfo');
+    if (!nearest) { box.textContent = 'No free spots available right now.'; return; }
+    box.innerHTML = `Nearest free spot: <b>${esc(nearest.spot_label)}</b> (${esc(nearest.row_name)}, ${nearest.side}) — ${nearest.distance_m} m away. ${nearest.free_in_row} free in that row.`;
+    const latlngs = [[myLat,myLng],[nearest.lat, nearest.lng]];
+    if (!routeLine) {
+      routeLine = L.polyline(latlngs, {color:'#16a34a', weight:5, opacity:0.9}).addTo(map);
+    } else {
+      routeLine.setLatLngs(latlngs);
+    }
+    if (!nearestMarker) {
+      nearestMarker = L.circleMarker([nearest.lat, nearest.lng], {radius:10, color:'#16a34a', weight:3, fillColor:'#86efac', fillOpacity:0.8}).addTo(map);
+      nearestMarker.bindTooltip('Nearest free spot', {direction:'top'});
+    } else {
+      nearestMarker.setLatLng([nearest.lat, nearest.lng]);
+    }
+  }
+
+  function setMyLocation(lat, lng){
+    if (!myMarker) {
+      const icon = L.divIcon({className:'', html:'<div class="me-icon">📍</div>', iconSize:[24,24], iconAnchor:[12,24]});
+      myMarker = L.marker([lat,lng], {icon}).addTo(map).bindTooltip('You (in car)', {direction:'top'});
+    } else {
+      myMarker.setLatLng([lat,lng]);
+    }
+  }
+
+  async function postPresence(payload){
+    const resp = await fetch('/parking/presence/', {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrf()}, body: JSON.stringify(payload)});
+    if (resp.ok) return await resp.json();
+    return null;
+  }
+
+  async function startGPS(){
+    if (!navigator.geolocation) { document.getElementById('gpsStatus').textContent = 'GPS is not supported on this device/browser.'; return; }
+    const inCar = confirm('Are you in a car right now?\\n\\nPress OK only if you are in a car. Do not turn on GPS if you are on foot.');
+    if (!inCar) {
+      document.getElementById('gpsStatus').textContent = 'GPS not turned on. You can still view free/taken spots live.';
+      return;
+    }
+    document.getElementById('gpsStatus').textContent = 'Requesting GPS permission…';
+    // create session
+    await fetch('/parking/state/', {headers:{'X-Requested-With':'XMLHttpRequest'}});
+
+    watchId = navigator.geolocation.watchPosition(async pos => {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const heading = pos.coords.heading;
+      mySessionKey = mySessionKey || (window.__parkingSessionKey || null);
+      setMyLocation(lat, lng);
+      document.getElementById('gpsStatus').textContent = `Sharing live location (${lat.toFixed(5)}, ${lng.toFixed(5)}).`;
+      document.getElementById('btnStopGps').style.display = 'inline-flex';
+      document.getElementById('btnImInCar').style.display = 'none';
+      // send via websocket if possible, else POST
+      const payload = {action:'driver_location', lat, lng, heading, is_car:true, label:'Driver'};
+      let sent = false;
+      if (ws && ws.readyState === 1) { ws.send(JSON.stringify(payload)); sent = true; }
+      const data = await postPresence({action:'update', lat, lng, heading, is_car:true, label:'Driver'});
+      if (data) {
+        if (data.session_key) mySessionKey = data.session_key;
+        if (data.drivers) renderDrivers(data.drivers);
+        if (data.nearest_free) updateNearest(data.nearest_free, lat, lng);
+      }
+    }, err => {
+      document.getElementById('gpsStatus').textContent = 'Could not get GPS: ' + (err && err.message ? err.message : 'permission denied') + '. Make sure location is on.';
+    }, {enableHighAccuracy:true, maximumAge:5000, timeout:15000});
+  }
+
+  async function stopGPS(){
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({action:'driver_leave'}));
+    try { await postPresence({action:'leave'}); } catch(e) {}
+    document.getElementById('gpsStatus').textContent = 'GPS sharing stopped.';
+    document.getElementById('btnStopGps').style.display = 'none';
+    document.getElementById('btnImInCar').style.display = 'inline-flex';
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    if (nearestMarker) { map.removeLayer(nearestMarker); nearestMarker = null; }
+  }
+
+  function connectWS(){
+    try {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(proto + '://' + location.host + '/ws/parking/');
+    } catch(e) { setLive(false); setTimeout(connectWS, 3000); return; }
+    ws.onopen = function(){ setLive(true); };
+    ws.onmessage = function(ev){
+      try {
+        const data = JSON.parse(ev.data);
+        if (data.state) { state = data.state; renderState(); }
+        if (data.drivers) renderDrivers(data.drivers);
+        if (data.type === 'driver_presence' && data.session_key) { /* handled by renderDrivers */ }
+        if (data.type === 'driver_left' && data.session_key) { /* next presence refresh will remove */ }
+      } catch(e) {}
+    };
+    ws.onclose = function(){ setLive(false); setTimeout(connectWS, 3000); };
+    ws.onerror = function(){ try{ws.close();}catch(e){} };
+  }
+
+  async function refresh(){
+    try {
+      const r = await fetch('/parking/state/'); if (r.ok) { state = await r.json(); renderState(); }
+      const d = await fetch('/parking/presence/list/'); if (d.ok) { const dd = await d.json(); renderDrivers(dd.drivers||[]); }
+    } catch(e) {}
+  }
+
+  document.getElementById('btnImInCar').addEventListener('click', startGPS);
+  document.getElementById('btnStopGps').addEventListener('click', stopGPS);
+
+  initMap();
+  renderState();
+  connectWS();
+  setInterval(refresh, 5000);
+  // fit to rows
+  try {
+    const all = [];
+    (state.rows||[]).forEach(r => (r.corners||[]).forEach(c => all.push([c[0],c[1]])));
+    if (all.length) map.fitBounds(all, {padding:[20,20]});
+  } catch(e) {}
+})();
+</script>
+{% endblock %}

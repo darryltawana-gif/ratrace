@@ -647,3 +647,67 @@ class StudentVoice(models.Model):
 
     def __str__(self):
         return f"{self.student_name or 'Student'} on {self.candidate_name or 'candidates'}"
+
+
+# ------------------------------- Sam Levy's Village Parking -------------------------------
+
+class ParkingRow(models.Model):
+    """One parking row defined by 4 real map corner coordinates."""
+    name = models.CharField(max_length=50)  # e.g. Row 1
+    order = models.PositiveSmallIntegerField(default=0)
+    near_entrance = models.BooleanField(default=False)
+    # Corners stored as JSON list of [lat, lng] in order around the rectangle.
+    corners = models.JSONField(default=list)
+    upper_count = models.PositiveSmallIntegerField(default=0)
+    lower_count = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def total_spots(self):
+        return (self.upper_count or 0) + (self.lower_count or 0)
+
+
+class ParkingSpot(models.Model):
+    SIDE_CHOICES = [("upper", "Upper"), ("lower", "Lower")]
+    row = models.ForeignKey(ParkingRow, on_delete=models.CASCADE, related_name="spots")
+    side = models.CharField(max_length=10, choices=SIDE_CHOICES)
+    number = models.PositiveSmallIntegerField()  # 1-based within side
+    is_taken = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["row__order", "side", "number"]
+        unique_together = [("row", "side", "number")]
+
+    def __str__(self):
+        state = "Taken" if self.is_taken else "Free"
+        return f"{self.row.name} {self.side} {self.number} ({state})"
+
+    @property
+    def label(self):
+        prefix = "U" if self.side == "upper" else "L"
+        return f"{self.row.name}-{prefix}{self.number}"
+
+
+class DriverPresence(models.Model):
+    """A driver's live GPS location shared with everyone on the platform."""
+    session_key = models.CharField(max_length=80, unique=True)
+    label = models.CharField(max_length=80, blank=True, default="")
+    lat = models.FloatField()
+    lng = models.FloatField()
+    heading = models.FloatField(null=True, blank=True)
+    target_row = models.ForeignKey(ParkingRow, null=True, blank=True, on_delete=models.SET_NULL)
+    target_spot = models.ForeignKey(ParkingSpot, null=True, blank=True, on_delete=models.SET_NULL)
+    is_car = models.BooleanField(default=True)
+    last_seen = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-last_seen"]
+
+    def __str__(self):
+        return f"{self.label or self.session_key} @ {self.lat},{self.lng}"
