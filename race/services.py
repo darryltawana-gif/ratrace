@@ -1156,7 +1156,7 @@ SAM_LEVY_ROWS = [
     {
         # Side row (left side) - 4 corners, 16 spots.
         "name": "Row 9", "order": 9, "near_entrance": False,
-        "upper_count": 16, "lower_count": 0,
+        "upper_count": 8, "lower_count": 8,
         "corners": [[-17.760345, 31.089481], [-17.760344, 31.089430], [-17.759832, 31.089382], [-17.759830, 31.089485]],
     },
 ]
