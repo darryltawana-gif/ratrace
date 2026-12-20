@@ -1153,6 +1153,12 @@ SAM_LEVY_ROWS = [
         "upper_count": 14, "lower_count": 25,
         "corners": [[-17.760514, 31.089540], [-17.760598, 31.089577], [-17.760336, 31.090349], [-17.760404, 31.090369]],
     },
+    {
+        # Side row (left side) - 4 corners, 16 spots.
+        "name": "Row 9", "order": 9, "near_entrance": False,
+        "upper_count": 16, "lower_count": 0,
+        "corners": [[-17.760345, 31.089481], [-17.760344, 31.089430], [-17.759832, 31.089382], [-17.759830, 31.089485]],
+    },
 ]
 
 
@@ -1290,9 +1296,10 @@ def spot_polygon(corners, side, index, count):
 
 def ensure_parking_seeded():
     from .models import ParkingRow, ParkingSpot
-    if ParkingRow.objects.exists():
-        return
+    existing = set(ParkingRow.objects.values_list("name", flat=True))
     for data in SAM_LEVY_ROWS:
+        if data["name"] in existing:
+            continue
         corners = normalize_row_corners(data["corners"])
         row = ParkingRow.objects.create(
             name=data["name"], order=data["order"], near_entrance=data["near_entrance"],

@@ -132,7 +132,14 @@
       total += row.total; free += row.free;
       // row outline
       const corners = row.corners.map(c => [c[0], c[1]]);
-      const poly = L.polygon(corners, {color:'#1e3a8a', weight:2, fillColor:'#93c5fd', fillOpacity:0.18, dashArray:'6 4'}).addTo(spotLayerGroup);
+      const isSide = (row.upper_count === 0 || row.lower_count === 0);
+      const poly = L.polygon(corners, {
+        color: isSide ? '#ffffff' : '#1e3a8a',
+        weight: isSide ? 3 : 2,
+        fillColor: isSide ? '#ffffff' : '#93c5fd',
+        fillOpacity: isSide ? 0.35 : 0.18,
+        dashArray: isSide ? null : '6 4'
+      }).addTo(spotLayerGroup);
       rowLayers.push(poly);
       // row label inside row: name at top, free at bottom (small, non-blocking)
       const center = poly.getBounds().getCenter();
