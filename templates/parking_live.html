@@ -187,8 +187,34 @@
     });
   }
 
+  function distM(aLat,aLng,bLat,bLng){
+    const latm=111320, lonm=111320*Math.cos(aLat*Math.PI/180);
+    return Math.hypot((aLat-bLat)*latm,(aLng-bLng)*lonm);
+  }
+
   function updateNearest(nearest, myLat, myLng){
     const box = document.getElementById('nearestInfo');
+    const toCenter = distM(myLat,myLng,CENTER.lat,CENTER.lng);
+    // If driver is far from Sam Levy's, guide them to the parking area first.
+    if (toCenter > 300) {
+      const latlngs = [[myLat,myLng],[CENTER.lat, CENTER.lng]];
+      if (!routeLine) {
+        routeLine = L.polyline(latlngs, {color:'#16a34a', weight:6, opacity:0.95}).addTo(map);
+      } else {
+        routeLine.setLatLngs(latlngs);
+        routeLine.setStyle({color:'#16a34a', weight:6});
+      }
+      if (!nearestMarker) {
+        nearestMarker = L.marker([CENTER.lat, CENTER.lng], {icon: L.divIcon({className:'', html:'<div style="font-size:26px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))">📍</div>', iconSize:[24,24], iconAnchor:[12,24]})}).addTo(map);
+        nearestMarker.bindTooltip("Sam Levy's Village Parking", {direction:'top'});
+      } else {
+        nearestMarker.setLatLng([CENTER.lat, CENTER.lng]);
+      }
+      box.innerHTML = `You are <b>${Math.round(toCenter)} m</b> away. <span style="color:#15803d;font-weight:800">Follow the green line to Sam Levy's Village Parking.</span>`;
+      try { map.fitBounds(latlngs, {padding:[40,40]}); } catch(e) {}
+      return;
+    }
+
     if (!nearest) { box.textContent = 'No free spots available right now.'; return; }
     box.innerHTML = `Nearest free spot: <b>${esc(nearest.spot_label)}</b> (${esc(nearest.row_name)}, ${nearest.side}) — ${nearest.distance_m} m away. ${nearest.free_in_row} free in that row.`;
     const latlngs = [[myLat,myLng],[nearest.lat, nearest.lng]];
@@ -249,7 +275,7 @@
       if (data) {
         if (data.session_key) mySessionKey = data.session_key;
         if (data.drivers) renderDrivers(data.drivers);
-        if (data.nearest_free) updateNearest(data.nearest_free, lat, lng);
+        updateNearest(data.nearest_free || null, lat, lng);
       }
     }, err => {
       document.getElementById('gpsStatus').textContent = 'Could not get GPS: ' + (err && err.message ? err.message : 'permission denied') + '. Make sure location is on.';
