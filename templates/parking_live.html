@@ -35,7 +35,7 @@
   <div>
     <span class="pill">Sam Levy's Village • Borrowdale, Harare</span>
     <h1 style="margin:8px 0 4px">Live Parking Map</h1>
-    <p class="muted" style="margin:0">Real map location. Green = free, Red = taken. Updates live for everyone.</p>
+    <p class="muted" style="margin:0">Real map location. Each row shows the number of free spots (updates live).</p>
   </div>
   <div style="text-align:right">
     <div id="liveStatus" style="font-weight:800;color:#b00320"><span class="live-dot" id="liveDot"></span>Connecting…</div>
@@ -47,9 +47,7 @@
   <div>
     <div id="map"></div>
     <div class="legend">
-      <span><span class="sw free"></span>Free spot</span>
-      <span><span class="sw taken"></span>Taken spot</span>
-      <span><span class="sw road"></span>Road/walkway</span>
+      <span><span class="sw" style="background:#93c5fd"></span>Parking row</span>
       <span><span class="sw me"></span>Your location</span>
       <span><span class="sw car"></span>Other driver (live)</span>
     </div>
@@ -74,7 +72,7 @@
       </div>
 
       {% if is_admin %}
-      <div class="admin-note">Admin mode: tap a spot on the map to mark it <b>Free</b> or <b>Taken</b>. Changes go live to everyone.</div>
+      <div class="admin-note">Admin mode: use <b>Admin: mark spots</b> under each row to mark spots <b>Free</b> or <b>Taken</b>. Changes go live to everyone.</div>
       {% endif %}
 
       <h2 style="margin:6px 0 10px;font-size:1.05rem">Rows</h2>
@@ -133,36 +131,14 @@
       total += row.total; free += row.free;
       // row outline
       const corners = row.corners.map(c => [c[0], c[1]]);
-      const poly = L.polygon(corners, {color:'#1e3a8a', weight:2, fill:false, dashArray:'6 4'}).addTo(spotLayerGroup);
+      const poly = L.polygon(corners, {color:'#1e3a8a', weight:2, fillColor:'#93c5fd', fillOpacity:0.18, dashArray:'6 4'}).addTo(spotLayerGroup);
       rowLayers.push(poly);
       // row label (number/name + free count)
       const center = poly.getBounds().getCenter();
       const freeColor = row.free > 0 ? '#16a34a' : '#dc2626';
-      L.marker(center, {icon: L.divIcon({className:'', html:`<div style="background:#0b1f4b;color:#fff;font-weight:900;font-size:11px;padding:4px 8px;border-radius:999px;border:2px solid #fff;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);text-align:center">${esc(row.name)}<br><span style="color:${freeColor};background:#fff;padding:1px 6px;border-radius:999px;font-size:10px">${row.free} free</span></div>`, iconSize:[74,40], iconAnchor:[37,20]})}).addTo(spotLayerGroup);
+      L.marker(center, {icon: L.divIcon({className:'', html:`<div style="background:#0b1f4b;color:#fff;font-weight:900;font-size:12px;padding:6px 10px;border-radius:12px;border:2px solid #fff;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.35);text-align:center">${esc(row.name)}<div style="margin-top:4px"><span style="color:${freeColor};background:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:900">${row.free} free</span></div></div>`, iconSize:[84,48], iconAnchor:[42,24]})}).addTo(spotLayerGroup);
 
-      // road/walkway band between upper and lower long sides (touches both short ends)
-      const nw=corners[0], sw=corners[1], se=corners[2], ne=corners[3];
-      function lerp(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; }
-      const roadTopW = lerp(nw,sw,0.30), roadTopE = lerp(ne,se,0.30);
-      const roadBotW = lerp(nw,sw,0.70), roadBotE = lerp(ne,se,0.70);
-      L.polygon([roadTopW, roadTopE, roadBotE, roadBotW], {color:'#b8c5d8', weight:1, fillColor:'#dbe3ee', fillOpacity:0.55}).addTo(spotLayerGroup);
-
-      (row.spots||[]).forEach(spot => {
-        const p = L.polygon(spot.polygon.map(c=>[c[0],c[1]]), {
-          color: spot.is_taken ? '#c53030' : '#1a9a57',
-          weight: 1,
-          fillColor: spotColor(spot.is_taken),
-          fillOpacity: spot.is_taken ? 0.82 : 0.72
-        }).addTo(spotLayerGroup);
-        const label = spot.label.replace(row.name+'-','');
-        p.bindTooltip(label + ' • ' + (spot.is_taken ? 'Taken' : 'Free'), {sticky:true, direction:'top', className:'spot-tip'});
-        const status = spot.is_taken ? 'TAKEN' : 'FREE';
-        let html = `<b>${esc(spot.label)}</b><br>${esc(row.name)} (${spot.side} side)<br>Status: <b style="color:${spot.is_taken?'#b91c1c':'#15803d'}">${status}</b>`;
-        if (IS_ADMIN) {
-          html += `<br><button onclick="window.__toggleSpot(${spot.id}, ${spot.is_taken ? 0 : 1})" style="margin-top:6px;padding:6px 10px;border-radius:8px;border:0;background:${spot.is_taken?'#16a34a':'#dc2626'};color:#fff;font-weight:800;cursor:pointer">${spot.is_taken?'Mark FREE':'Mark TAKEN'}</button>`;
-        }
-        p.bindPopup(html);
-      });
+      // (spot boxes removed per request; show row name + free count only)
     });
     document.getElementById('summaryBig').textContent = `${free} free / ${total} total spots`;
     document.getElementById('summarySmall').textContent = `${total-free} taken right now • ${ (state.rows||[]).length } rows • live updates`;
@@ -174,10 +150,12 @@
     const box = document.getElementById('rowsList');
     box.innerHTML = (state.rows||[]).map(row => {
       const pct = row.total ? Math.round((row.free/row.total)*100) : 0;
+      const adminSpots = IS_ADMIN ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;color:#1f3f7a;font-size:.8rem">Admin: mark spots</summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${(row.spots||[]).map(s=>`<button onclick="window.__toggleSpot(${s.id}, ${s.is_taken?0:1})" style="padding:5px 7px;border-radius:8px;border:1px solid ${s.is_taken?'#efb3b3':'#bde5c8'};background:${s.is_taken?'#fff1f2':'#ecfdf3'};color:${s.is_taken?'#b91c1c':'#166534'};font-weight:800;font-size:.72rem;cursor:pointer">${esc(s.label.replace(row.name+'-',''))}${s.is_taken?' ✕':' ✓'}</button>`).join('')}</div></details>` : '';
       return `<div class="row-card">
         <h3><span>${esc(row.name)}${row.near_entrance?' <span style="color:#2563eb;font-size:.72rem">(near entrance)</span>':''}</span><span style="color:${row.free?'#15803d':'#b91c1c'}">${row.free} free</span></h3>
         <div class="counts">Upper: ${row.upper_count} • Lower: ${row.lower_count} • Taken: ${row.taken}/${row.total}</div>
         <div class="bar"><span style="width:${pct}%"></span></div>
+        ${adminSpots}
       </div>`;
     }).join('');
   }
