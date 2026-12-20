@@ -66,6 +66,7 @@
         <div class="gps-controls">
           <button class="btn small" id="btnImInCar" type="button">Turn on GPS</button>
           <button class="btn small light" id="btnStopGps" type="button" style="display:none">Stop sharing</button>
+          <button class="btn small light" id="btnDemoCar" type="button">Test demo car</button>
         </div>
         <div class="hint" id="gpsStatus">GPS is off. Turn on GPS to see free rows near you.</div>
         <div class="hint" id="nearestInfo"></div>
@@ -285,6 +286,48 @@
     ws.onerror = function(){ try{ws.close();}catch(e){} };
   }
 
+  let demoTimer = null;
+  let demoMarker = null;
+  function startDemoCar(){
+    if (demoTimer) {
+      clearInterval(demoTimer); demoTimer = null;
+      if (demoMarker) { map.removeLayer(demoMarker); demoMarker = null; }
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      if (nearestMarker) { map.removeLayer(nearestMarker); nearestMarker = null; }
+      document.getElementById('btnDemoCar').textContent = 'Test demo car';
+      document.getElementById('gpsStatus').textContent = 'Demo stopped.';
+      return;
+    }
+    // simple path around Sam Levy parking area
+    const path = [
+      [-17.75940, 31.08935], [-17.75955, 31.08955], [-17.75970, 31.08975],
+      [-17.75990, 31.08995], [-17.76010, 31.09010], [-17.76025, 31.09025],
+      [-17.76010, 31.09005], [-17.75990, 31.08980], [-17.75970, 31.08960],
+      [-17.75955, 31.08945]
+    ];
+    let i = 0;
+    document.getElementById('btnDemoCar').textContent = 'Stop demo car';
+    document.getElementById('gpsStatus').textContent = 'Demo car moving (test only).';
+    const icon = L.divIcon({className:'', html:'<div class="car-icon">🚗</div>', iconSize:[24,24], iconAnchor:[12,12]});
+    demoMarker = L.marker(path[0], {icon}).addTo(map).bindTooltip('Demo car (test)', {direction:'top'});
+    const step = async () => {
+      const p = path[i % path.length];
+      i++;
+      demoMarker.setLatLng(p);
+      setMyLocation(p[0], p[1]);
+      // compute nearest locally from current state
+      let best = null, bestD = null;
+      (state.rows||[]).forEach(row => (row.spots||[]).forEach(spot => {
+        if (spot.is_taken) return;
+        const d = Math.hypot((p[0]-spot.lat)*111320, (p[1]-spot.lng)*111320*Math.cos(p[0]*Math.PI/180));
+        if (bestD === null || d < bestD) { bestD = d; best = { ...spot, row_name: row.name, free_in_row: row.free, distance_m: Math.round(d*10)/10, spot_label: spot.label }; }
+      }));
+      if (best) updateNearest(best, p[0], p[1]);
+    };
+    step();
+    demoTimer = setInterval(step, 1500);
+  }
+
   async function refresh(){
     try {
       const r = await fetch('/parking/state/'); if (r.ok) { state = await r.json(); renderState(); }
@@ -294,6 +337,7 @@
 
   document.getElementById('btnImInCar').addEventListener('click', startGPS);
   document.getElementById('btnStopGps').addEventListener('click', stopGPS);
+  document.getElementById('btnDemoCar').addEventListener('click', startDemoCar);
 
   initMap();
   renderState();
