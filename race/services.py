@@ -1296,11 +1296,36 @@ def spot_polygon(corners, side, index, count):
 
 def ensure_parking_seeded():
     from .models import ParkingRow, ParkingSpot
-    existing = set(ParkingRow.objects.values_list("name", flat=True))
+    existing = {r.name: r for r in ParkingRow.objects.all()}
     for data in SAM_LEVY_ROWS:
-        if data["name"] in existing:
-            continue
         corners = normalize_row_corners(data["corners"])
+        row = existing.get(data["name"])
+        if row:
+            # keep geometry/counts in sync with configured rows (don't touch taken states)
+            changed = False
+            if row.corners != corners:
+                row.corners = corners; changed = True
+            if row.order != data["order"]:
+                row.order = data["order"]; changed = True
+            if row.near_entrance != data["near_entrance"]:
+                row.near_entrance = data["near_entrance"]; changed = True
+            if row.upper_count != data["upper_count"] or row.lower_count != data["lower_count"]:
+                row.upper_count = data["upper_count"]
+                row.lower_count = data["lower_count"]
+                changed = True
+                # rebuild spots if counts changed
+                row.save()
+                row.spots.all().delete()
+                spots = []
+                for i in range(1, data["upper_count"] + 1):
+                    spots.append(ParkingSpot(row=row, side="upper", number=i))
+                for i in range(1, data["lower_count"] + 1):
+                    spots.append(ParkingSpot(row=row, side="lower", number=i))
+                ParkingSpot.objects.bulk_create(spots)
+                continue
+            if changed:
+                row.save()
+            continue
         row = ParkingRow.objects.create(
             name=data["name"], order=data["order"], near_entrance=data["near_entrance"],
             corners=corners, upper_count=data["upper_count"], lower_count=data["lower_count"])
