@@ -1181,52 +1181,44 @@ def normalize_row_corners(corners):
     pts = [tuple(map(float, c)) for c in corners]
     if len(pts) != 4:
         return pts
-    # convex hull order (all cross products same sign)
     import itertools
-    candidates = []
+    # find convex (non-self-crossing) order
+    convex = None
     for perm in itertools.permutations(range(4)):
         if perm[0] != 0:
             continue
         p = [pts[i] for i in perm]
         crosses = [_cross(p[i], p[(i + 1) % 4], p[(i + 2) % 4]) for i in range(4)]
         if all(c > 0 for c in crosses) or all(c < 0 for c in crosses):
-            edges = [_dist_m(p[i], p[(i + 1) % 4]) for i in range(4)]
-            # want rectangle-like alternating short/long
-            if (edges[0] < edges[1] and edges[2] < edges[3]) or (edges[0] > edges[1] and edges[2] > edges[3]):
-                candidates.append(p)
-    if not candidates:
-        return pts
-    # pick orientation where first edge is the west short edge going south-ish
-    # so order becomes NW, SW, SE, NE.
-    def score(p):
-        # p0 should be north-west, p1 south-west, p2 south-east, p3 north-east
-        s = 0
-        s -= (p[0][0])  # want less negative? actually north means larger lat (closer to 0)
-        return s
+            convex = p
+            break
+    if convex is None:
+        convex = pts
+
+    # Try all rotations/directions of convex order and pick the one that best
+    # matches [NW, SW, SE, NE].
     best = None
+    best_score = None
+    candidates = []
+    for i in range(4):
+        candidates.append([convex[(i + k) % 4] for k in range(4)])
+        candidates.append([convex[i]] + [convex[(i - k) % 4] for k in range(1, 4)])
     for p in candidates:
-        # rotate so index 0 is the northmost-westmost point
-        # northmost = max lat
-        start = max(range(4), key=lambda i: (p[i][0], -p[i][1]))
-        ordered = [p[(start + k) % 4] for k in range(4)]
-        # Now ordered[0] is northmost. Check neighbor directions.
-        # We want ordered[0]=NW, ordered[1]=SW, ordered[2]=SE, ordered[3]=NE
-        # i.e. ordered[1] should be south of ordered[0] (more negative lat)
-        # and ordered[3] should be east-ish of ordered[0] or south-east path
-        if ordered[1][0] > ordered[0][0] - 0.000001:
-            # going north instead of south; reverse
-            ordered = [ordered[0]] + list(reversed(ordered[1:]))
-        # Now ordered[0]=N-most, ordered[1] goes south, ordered[2] goes east, ordered[3] goes north
-        # determine which of 0/1/3 is NW vs NE
-        # westmost among top two (0 and 3)
-        top_west = ordered[0] if ordered[0][1] <= ordered[3][1] else ordered[3]
-        top_east = ordered[3] if ordered[0][1] <= ordered[3][1] else ordered[0]
-        bot_west = ordered[1] if ordered[1][1] <= ordered[2][1] else ordered[2]
-        bot_east = ordered[2] if ordered[1][1] <= ordered[2][1] else ordered[1]
-        # canonical: NW, SW, SE, NE
-        best = [top_west, bot_west, bot_east, top_east]
-        break
-    return best or pts
+        nw, sw, se, ne = p
+        # score: NW should be north+west, SW south+west, SE south+east, NE north+east
+        score = 0
+        score += (nw[0] - sw[0])  # nw north of sw
+        score += (ne[0] - se[0])  # ne north of se
+        score += (se[1] - sw[1])  # se east of sw
+        score += (ne[1] - nw[1])  # ne east of nw
+        # bonus if top edge is the "upper" long-ish side
+        if score > (best_score or -1e9):
+            # also ensure it's a proper non-crossing mapping
+            crosses = [_cross(p[i], p[(i + 1) % 4], p[(i + 2) % 4]) for i in range(4)]
+            if all(c > 0 for c in crosses) or all(c < 0 for c in crosses):
+                best_score = score
+                best = p
+    return best or convex
 
 
 def _lerp(a, b, t):
