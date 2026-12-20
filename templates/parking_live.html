@@ -134,8 +134,10 @@
       // row outline
       const corners = row.corners.map(c => [c[0], c[1]]);
       const poly = L.polygon(corners, {color:'#1e3a8a', weight:2, fill:false, dashArray:'6 4'}).addTo(spotLayerGroup);
-      poly.bindTooltip(row.name + (row.near_entrance ? ' (near entrance)' : ''), {permanent:false, direction:'top'});
       rowLayers.push(poly);
+      // row label (number/name)
+      const center = poly.getBounds().getCenter();
+      L.marker(center, {icon: L.divIcon({className:'', html:`<div style="background:#0b1f4b;color:#fff;font-weight:900;font-size:11px;padding:3px 8px;border-radius:999px;border:2px solid #fff;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)">${esc(row.name)}</div>`, iconSize:[60,24], iconAnchor:[30,12]})}).addTo(spotLayerGroup);
 
       // road/walkway band between upper (north) and lower (south) sides
       const nw=corners[0], sw=corners[1], se=corners[2], ne=corners[3];
