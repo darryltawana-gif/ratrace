@@ -1246,38 +1246,24 @@ def spot_center(corners, side, index, count, upper_count, lower_count):
 def _band(corners, side):
     """Return (top_west, top_east, bot_west, bot_east) for a parking side band.
 
-    Upper/lower are opposite vertically (north/south) with a road/walkway band
-    between them.
+    Spots sit along the two long sides of the row rectangle, one side per
+    upper/lower group, with a road/walkway between them. The road touches the
+    two short ends of the rectangle.
     """
     nw, sw, se, ne = [tuple(c) for c in corners]
-    road_frac = 0.26
+    road_frac = 0.34
     side_frac = (1.0 - road_frac) / 2.0
-    if side == 'upper':
-        top_west, top_east = nw, ne
-        bot_west = _lerp(nw, sw, side_frac)
-        bot_east = _lerp(ne, se, side_frac)
-    else:
-        top_west = _lerp(nw, sw, side_frac + road_frac)
-        top_east = _lerp(ne, se, side_frac + road_frac)
-        bot_west, bot_east = sw, se
-    # inset the band slightly so spots look like portable boxes, not full slabs
-    pad = 0.12
-    top_west = _lerp(top_west, bot_west, pad)
-    top_east = _lerp(top_east, bot_east, pad)
-    bot_west = _lerp(top_west, bot_west, 0.82)
-    bot_east = _lerp(top_east, bot_east, 0.82)
     # recompute from original band edges for clarity
-    nw2, sw2, se2, ne2 = [tuple(c) for c in corners]
     if side == 'upper':
-        b_top_w, b_top_e = nw2, ne2
-        b_bot_w = _lerp(nw2, sw2, side_frac)
-        b_bot_e = _lerp(ne2, se2, side_frac)
+        b_top_w, b_top_e = nw, ne
+        b_bot_w = _lerp(nw, sw, side_frac)
+        b_bot_e = _lerp(ne, se, side_frac)
     else:
-        b_top_w = _lerp(nw2, sw2, side_frac + road_frac)
-        b_top_e = _lerp(ne2, se2, side_frac + road_frac)
-        b_bot_w, b_bot_e = sw2, se2
-    # shrink vertically inside the band
-    vpad = 0.10
+        b_top_w = _lerp(nw, sw, side_frac + road_frac)
+        b_top_e = _lerp(ne, se, side_frac + road_frac)
+        b_bot_w, b_bot_e = sw, se
+    # shrink inside the band so each spot is a small portable box
+    vpad = 0.18
     t_w = _lerp(b_top_w, b_bot_w, vpad)
     t_e = _lerp(b_top_e, b_bot_e, vpad)
     b_w = _lerp(b_top_w, b_bot_w, 1.0 - vpad)
@@ -1292,7 +1278,7 @@ def spot_polygon(corners, side, index, count):
     t0 = (index - 1) / n
     t1 = index / n
     # gap between spots so each is a distinct portable box
-    gap = (t1 - t0) * 0.12
+    gap = (t1 - t0) * 0.18
     t0i = t0 + gap
     t1i = t1 - gap
     p1 = _lerp(top_west, top_east, t0i)

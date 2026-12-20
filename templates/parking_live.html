@@ -139,19 +139,19 @@
       const center = poly.getBounds().getCenter();
       L.marker(center, {icon: L.divIcon({className:'', html:`<div style="background:#0b1f4b;color:#fff;font-weight:900;font-size:11px;padding:3px 8px;border-radius:999px;border:2px solid #fff;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)">${esc(row.name)}</div>`, iconSize:[60,24], iconAnchor:[30,12]})}).addTo(spotLayerGroup);
 
-      // road/walkway band between upper (north) and lower (south) sides
+      // road/walkway band between upper and lower long sides (touches both short ends)
       const nw=corners[0], sw=corners[1], se=corners[2], ne=corners[3];
       function lerp(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; }
-      const roadTopW = lerp(nw,sw,0.37), roadTopE = lerp(ne,se,0.37);
-      const roadBotW = lerp(nw,sw,0.63), roadBotE = lerp(ne,se,0.63);
-      L.polygon([roadTopW, roadTopE, roadBotE, roadBotW], {color:'#94a3b8', weight:1, fillColor:'#d7dee8', fillOpacity:0.55}).addTo(spotLayerGroup);
+      const roadTopW = lerp(nw,sw,0.33), roadTopE = lerp(ne,se,0.33);
+      const roadBotW = lerp(nw,sw,0.67), roadBotE = lerp(ne,se,0.67);
+      L.polygon([roadTopW, roadTopE, roadBotE, roadBotW], {color:'#b8c5d8', weight:1, fillColor:'#dbe3ee', fillOpacity:0.55}).addTo(spotLayerGroup);
 
       (row.spots||[]).forEach(spot => {
         const p = L.polygon(spot.polygon.map(c=>[c[0],c[1]]), {
-          color: spot.is_taken ? '#c53030' : '#1f9d55',
+          color: spot.is_taken ? '#c53030' : '#1a9a57',
           weight: 1,
           fillColor: spotColor(spot.is_taken),
-          fillOpacity: spot.is_taken ? 0.78 : 0.70
+          fillOpacity: spot.is_taken ? 0.82 : 0.72
         }).addTo(spotLayerGroup);
         const label = spot.label.replace(row.name+'-','');
         p.bindTooltip(label + ' • ' + (spot.is_taken ? 'Taken' : 'Free'), {sticky:true, direction:'top', className:'spot-tip'});
