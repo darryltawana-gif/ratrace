@@ -15,6 +15,21 @@ from .models import ParkingRow, ParkingSpot
 from . import services as sv
 
 
+def pin_unlock(request):
+    error = ''
+    next_url = request.GET.get('next') or request.POST.get('next') or '/'
+    # only allow local redirects
+    if not isinstance(next_url, str) or not next_url.startswith('/') or next_url.startswith('//'):
+        next_url = '/'
+    if request.method == 'POST':
+        pin = (request.POST.get('pin') or '').strip()
+        if pin == str(getattr(settings, 'SITE_PIN', '')):
+            request.session['site_pin_ok'] = True
+            return redirect(next_url)
+        error = 'Wrong PIN. Please try again.'
+    return render(request, 'pin_unlock.html', {'error': error, 'next': next_url})
+
+
 def home(request):
     sv.ensure_parking_seeded()
     state = sv.parking_state()

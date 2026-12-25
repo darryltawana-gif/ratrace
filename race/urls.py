@@ -2,6 +2,7 @@
 from . import views
 
 urlpatterns = [
+    path('pin/', views.pin_unlock, name='pin_unlock'),
     path('', views.home, name='home'),
     path('parking/', views.parking_live, name='parking_live'),
     path('parking/state/', views.parking_state_api, name='parking_state_api'),

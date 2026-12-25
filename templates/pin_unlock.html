@@ -1,0 +1,39 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16a34a">
+<title>Enter PIN - Sam Levy's Village Parking</title>
+<style>
+ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f5f7fb;color:#12203a;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+ .card{background:#fff;border:1px solid #d9e2f2;border-radius:22px;padding:28px;max-width:420px;width:100%;box-shadow:0 10px 28px rgba(16,36,76,.08)}
+ .mark{width:56px;height:56px;border-radius:16px;background:#16a34a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.5rem;margin-bottom:14px}
+ h1{margin:0 0 8px;font-size:1.6rem;color:#0b1f4b}
+ p{margin:0 0 18px;color:#5a6a86}
+ label{display:block;font-weight:800;margin-bottom:8px;color:#16336f}
+ input{width:100%;padding:14px 14px;border-radius:12px;border:1px solid #cfd9ea;font-size:1rem;box-sizing:border-box}
+ .btn{margin-top:14px;width:100%;padding:13px 16px;border:0;border-radius:12px;background:#16a34a;color:#fff;font-weight:800;font-size:1rem;cursor:pointer}
+ .btn:hover{background:#128a43}
+ .error{margin-top:14px;padding:12px 14px;border-radius:12px;background:#fff1f3;color:#b00320;border:1px solid #f3c7cf;font-weight:700}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="mark">P</div>
+    <h1>Enter PIN</h1>
+    <p>Enter the PIN to use Sam Levy's Village Parking.</p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <label for="pin">PIN</label>
+      <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" required>
+      <button class="btn" type="submit">Continue</button>
+    </form>
+    {% if error %}
+      <div class="error">{{ error }}</div>
+    {% endif %}
+  </div>
+</body>
+</html>
