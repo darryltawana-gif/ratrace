@@ -19,7 +19,7 @@ class SitePinMiddleware:
         if path.startswith(allowed_prefixes):
             return self.get_response(request)
 
-        if request.session.get('site_pin_ok') is True:
+        if request.session.get('site_pin_ok') is True and request.session.get('site_pin_v') == getattr(settings, 'SITE_PIN_SESSION_VERSION', ''):
             return self.get_response(request)
 
         unlock_url = reverse('pin_unlock')

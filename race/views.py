@@ -25,6 +25,7 @@ def pin_unlock(request):
         pin = (request.POST.get('pin') or '').strip()
         if pin == str(getattr(settings, 'SITE_PIN', '')):
             request.session['site_pin_ok'] = True
+            request.session['site_pin_v'] = getattr(settings, 'SITE_PIN_SESSION_VERSION', '')
             return redirect(next_url)
         error = 'Wrong PIN. Please try again.'
     return render(request, 'pin_unlock.html', {'error': error, 'next': next_url})
