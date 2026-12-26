@@ -267,3 +267,6 @@ if not DEBUG:
 # Site access PIN
 SITE_PIN = '2027'
 
+
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
